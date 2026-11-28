@@ -1,9 +1,11 @@
 import { wrapMapIterator } from "@rsc-utils/type-utils";
+import type { MapLike } from "../types.js";
 import { EphemeralBase } from "./EphemeralBase.js";
 
 export class EphemeralMap<K, V>
-		extends EphemeralBase<K, V>
-		implements Map<K, V> {
+	extends EphemeralBase<K, V>
+	implements MapLike<K, V>
+{
 
 	// public constructor(msToLive: number)
 

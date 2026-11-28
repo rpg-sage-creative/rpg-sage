@@ -1,12 +1,6 @@
 import { rangeError } from "@rsc-utils/error-utils";
 import type { Awaitable, OrUndefined } from "@rsc-utils/type-utils";
-
-type SetLike<T> = {
-	size: number;
-	has(value: T): boolean;
-	keys(): SetIterator<T>;
-	[Symbol.iterator](): SetIterator<T>;
-};
+import type { SetLike } from "./types.js";
 
 type IterableLike<T> = ArrayLike<T> | SetLike<T>;
 

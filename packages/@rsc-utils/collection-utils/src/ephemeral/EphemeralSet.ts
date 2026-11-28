@@ -1,10 +1,11 @@
 import { wrapSetIterator } from "@rsc-utils/type-utils";
+import type { SetLike } from "../types.js";
 import { EphemeralBase } from "./EphemeralBase.js";
 
 export class EphemeralSet<V>
-		extends EphemeralBase<V, V>
-		// implements Set<V>
-		{
+	extends EphemeralBase<V, V>
+	implements SetLike<V>
+{
 
 	// public constructor(msToLive: number)
 
