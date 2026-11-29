@@ -65,6 +65,7 @@ export function randomItems<T>(array: T[], count: number, options?: boolean | Op
 	return notUnique(array.length, count).map(index => array[index]) as T[];
 }
 
+/** Generates random indexes without worrying about uniqueness. */
 function notUnique(arrayLength: number, count: number): number[] {
 	// create return array
 	const out = new Array<number>(count);
@@ -78,6 +79,7 @@ function notUnique(arrayLength: number, count: number): number[] {
 	return out;
 }
 
+/** Generates random indexes while ensuring no index is used more than once. */
 function uniqueByIndex(arrayLength: number, count: number): number[] {
 	// create starting index array (this lets us splice to shrink the list while making randomization simple)
 	const indexes = new Array(arrayLength).fill(undefined).map((_, i) => i);
