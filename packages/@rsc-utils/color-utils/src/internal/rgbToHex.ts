@@ -1,4 +1,4 @@
-import type { HexColorString, RgbString } from "../ColorData.js";
+import type { HexColorString, RgbColorString, RgbaColorString } from "../ColorData.js";
 import { parseRgbColor } from "../parseRgbColor.js";
 import { alphaToHex, numberToHex } from "./toHex.js";
 
@@ -6,11 +6,11 @@ function rgbaToHexa(red: number, green: number, blue: number, alpha?: number): H
 	return `#${numberToHex(red)}${numberToHex(green)}${numberToHex(blue)}${alphaToHex(alpha)}`;
 }
 
-export function rgbToHex(rgba: RgbString): HexColorString;
-export function rgbToHex(rgba: RgbString, newAlpha: number): HexColorString;
+export function rgbToHex(rgba: RgbColorString | RgbaColorString): HexColorString;
+export function rgbToHex(rgba: RgbColorString | RgbaColorString, newAlpha: number): HexColorString;
 export function rgbToHex(red: number, green: number, blue: number): HexColorString;
 export function rgbToHex(red: number, green: number, blue: number, alpha: number): HexColorString;
-export function rgbToHex(rgbaOrRed: RgbString | number, alphaOrGreen?: number, blue?: number, alpha?: number): HexColorString | undefined {
+export function rgbToHex(rgbaOrRed: RgbColorString | RgbaColorString | number, alphaOrGreen?: number, blue?: number, alpha?: number): HexColorString | undefined {
 	if (typeof(rgbaOrRed) === "number") {
 		const hexa = rgbaToHexa(rgbaOrRed, alphaOrGreen!, blue!, alpha);
 		return alpha === undefined

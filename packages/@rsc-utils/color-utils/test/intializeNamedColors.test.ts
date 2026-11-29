@@ -1,187 +1,133 @@
-import { tagLiterals } from "@rsc-tools/dev-scripts";
+import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { describe, expect, test } from "vitest";
-import { Color, getNamedColors, intializeNamedColors } from "../build/index.js";
+import { Color, intializeNamedColors } from "../build/index.js";
 
 // allows the tests to load data file when in mono repo
-function resolvePath(relPath) {
+function resolvePath(relPath: string) {
 	if (resolve(".").includes("/rpg-sage")) {
 		return resolve(join("packages/@rsc-utils/color-utils", relPath));
 	}
 	return resolve(relPath);
 }
 
+// every fixture entry flows through the same code path, so individual tests cover each quirk class
+// and one table-wide test proves the full 147-entry load — see TESTS-PROGRESS.md
 describe("color", () => {
 	describe("intializeNamedColors", () => {
 
-		const defaultSimpleColors = [
-			{ "name": "AliceBlue", "hex": "#F0F8FF" },
-			{ "name": "AntiqueWhite", "hex": "#FAEBD7" },
-			{ "name": "Aqua", "hex": "#00FFFF" },
-			{ "name": "Aquamarine", "hex": "#7FFFD4" },
-			{ "name": "Azure", "hex": "#F0FFFF" },
-			{ "name": "Beige", "hex": "#F5F5DC" },
-			{ "name": "Bisque", "hex": "#FFE4C4" },
-			{ "name": "Black", "hex": "#000000" },
-			{ "name": "BlanchedAlmond", "hex": "#FFEBCD" },
-			{ "name": "Blue", "hex": "#0000FF" },
-			{ "name": "BlueViolet", "hex": "#8A2BE2" },
-			{ "name": "Brown", "hex": "#A52A2A" },
-			{ "name": "BurlyWood", "hex": "#DEB887" },
-			{ "name": "CadetBlue", "hex": "#5F9EA0" },
-			{ "name": "Chartreuse", "hex": "#7FFF00" },
-			{ "name": "Chocolate", "hex": "#D2691E" },
-			{ "name": "Coral", "hex": "#FF7F50" },
-			{ "name": "CornflowerBlue", "hex": "#6495ED" },
-			{ "name": "Cornsilk", "hex": "#FFF8DC" },
-			{ "name": "Crimson", "hex": "#DC143C" },
-			{ "name": "Cyan", "hex": "#00FFFF" },
-			{ "name": "DarkBlue", "hex": "#00008B" },
-			{ "name": "DarkCyan", "hex": "#008B8B" },
-			{ "name": "DarkGoldenRod", "hex": "#B8860B" },
-			{ "name": "DarkGray", "hex": "#A9A9A9" },
-			{ "name": "DarkGrey", "hex": "#A9A9A9" },
-			{ "name": "DarkGreen", "hex": "#006400" },
-			{ "name": "DarkKhaki", "hex": "#BDB76B" },
-			{ "name": "DarkMagenta", "hex": "#8B008B" },
-			{ "name": "DarkOliveGreen", "hex": "#556B2F" },
-			{ "name": "Darkorange", "hex": "#FF8C00" },
-			{ "name": "DarkOrchid", "hex": "#9932CC" },
-			{ "name": "DarkRed", "hex": "#8B0000" },
-			{ "name": "DarkSalmon", "hex": "#E9967A" },
-			{ "name": "DarkSeaGreen", "hex": "#8FBC8F" },
-			{ "name": "DarkSlateBlue", "hex": "#483D8B" },
-			{ "name": "DarkSlateGray", "hex": "#2F4F4F" },
-			{ "name": "DarkSlateGrey", "hex": "#2F4F4F" },
-			{ "name": "DarkTurquoise", "hex": "#00CED1" },
-			{ "name": "DarkViolet", "hex": "#9400D3" },
-			{ "name": "DeepPink", "hex": "#FF1493" },
-			{ "name": "DeepSkyBlue", "hex": "#00BFFF" },
-			{ "name": "DimGray", "hex": "#696969" },
-			{ "name": "DimGrey", "hex": "#696969" },
-			{ "name": "DodgerBlue", "hex": "#1E90FF" },
-			{ "name": "FireBrick", "hex": "#B22222" },
-			{ "name": "FloralWhite", "hex": "#FFFAF0" },
-			{ "name": "ForestGreen", "hex": "#228B22" },
-			{ "name": "Fuchsia", "hex": "#FF00FF" },
-			{ "name": "Gainsboro", "hex": "#DCDCDC" },
-			{ "name": "GhostWhite", "hex": "#F8F8FF" },
-			{ "name": "Gold", "hex": "#FFD700" },
-			{ "name": "GoldenRod", "hex": "#DAA520" },
-			{ "name": "Gray", "hex": "#808080" },
-			{ "name": "Grey", "hex": "#808080" },
-			{ "name": "Green", "hex": "#008000" },
-			{ "name": "GreenYellow", "hex": "#ADFF2F" },
-			{ "name": "HoneyDew", "hex": "#F0FFF0" },
-			{ "name": "HotPink", "hex": "#FF69B4" },
-			{ "name": "IndianRed", "hex": "#CD5C5C" },
-			{ "name": "Indigo", "hex": "#4B0082" },
-			{ "name": "Ivory", "hex": "#FFFFF0" },
-			{ "name": "Khaki", "hex": "#F0E68C" },
-			{ "name": "Lavender", "hex": "#E6E6FA" },
-			{ "name": "LavenderBlush", "hex": "#FFF0F5" },
-			{ "name": "LawnGreen", "hex": "#7CFC00" },
-			{ "name": "LemonChiffon", "hex": "#FFFACD" },
-			{ "name": "LightBlue", "hex": "#ADD8E6" },
-			{ "name": "LightCoral", "hex": "#F08080" },
-			{ "name": "LightCyan", "hex": "#E0FFFF" },
-			{ "name": "LightGoldenRodYellow", "hex": "#FAFAD2" },
-			{ "name": "LightGray", "hex": "#D3D3D3" },
-			{ "name": "LightGrey", "hex": "#D3D3D3" },
-			{ "name": "LightGreen", "hex": "#90EE90" },
-			{ "name": "LightPink", "hex": "#FFB6C1" },
-			{ "name": "LightSalmon", "hex": "#FFA07A" },
-			{ "name": "LightSeaGreen", "hex": "#20B2AA" },
-			{ "name": "LightSkyBlue", "hex": "#87CEFA" },
-			{ "name": "LightSlateGray", "hex": "#778899" },
-			{ "name": "LightSlateGrey", "hex": "#778899" },
-			{ "name": "LightSteelBlue", "hex": "#B0C4DE" },
-			{ "name": "LightYellow", "hex": "#FFFFE0" },
-			{ "name": "Lime", "hex": "#00FF00" },
-			{ "name": "LimeGreen", "hex": "#32CD32" },
-			{ "name": "Linen", "hex": "#FAF0E6" },
-			{ "name": "Magenta", "hex": "#FF00FF" },
-			{ "name": "Maroon", "hex": "#800000" },
-			{ "name": "MediumAquaMarine", "hex": "#66CDAA" },
-			{ "name": "MediumBlue", "hex": "#0000CD" },
-			{ "name": "MediumOrchid", "hex": "#BA55D3" },
-			{ "name": "MediumPurple", "hex": "#9370D8" },
-			{ "name": "MediumSeaGreen", "hex": "#3CB371" },
-			{ "name": "MediumSlateBlue", "hex": "#7B68EE" },
-			{ "name": "MediumSpringGreen", "hex": "#00FA9A" },
-			{ "name": "MediumTurquoise", "hex": "#48D1CC" },
-			{ "name": "MediumVioletRed", "hex": "#C71585" },
-			{ "name": "MidnightBlue", "hex": "#191970" },
-			{ "name": "MintCream", "hex": "#F5FFFA" },
-			{ "name": "MistyRose", "hex": "#FFE4E1" },
-			{ "name": "Moccasin", "hex": "#FFE4B5" },
-			{ "name": "NavajoWhite", "hex": "#FFDEAD" },
-			{ "name": "Navy", "hex": "#000080" },
-			{ "name": "OldLace", "hex": "#FDF5E6" },
-			{ "name": "Olive", "hex": "#808000" },
-			{ "name": "OliveDrab", "hex": "#6B8E23" },
-			{ "name": "Orange", "hex": "#FFA500" },
-			{ "name": "OrangeRed", "hex": "#FF4500" },
-			{ "name": "Orchid", "hex": "#DA70D6" },
-			{ "name": "PaleGoldenRod", "hex": "#EEE8AA" },
-			{ "name": "PaleGreen", "hex": "#98FB98" },
-			{ "name": "PaleTurquoise", "hex": "#AFEEEE" },
-			{ "name": "PaleVioletRed", "hex": "#D87093" },
-			{ "name": "PapayaWhip", "hex": "#FFEFD5" },
-			{ "name": "PeachPuff", "hex": "#FFDAB9" },
-			{ "name": "Peru", "hex": "#CD853F" },
-			{ "name": "Pink", "hex": "#FFC0CB" },
-			{ "name": "Plum", "hex": "#DDA0DD" },
-			{ "name": "PowderBlue", "hex": "#B0E0E6" },
-			{ "name": "Purple", "hex": "#800080" },
-			{ "name": "Red", "hex": "#FF0000" },
-			{ "name": "RosyBrown", "hex": "#BC8F8F" },
-			{ "name": "RoyalBlue", "hex": "#4169E1" },
-			{ "name": "SaddleBrown", "hex": "#8B4513" },
-			{ "name": "Salmon", "hex": "#FA8072" },
-			{ "name": "SandyBrown", "hex": "#F4A460" },
-			{ "name": "SeaGreen", "hex": "#2E8B57" },
-			{ "name": "SeaShell", "hex": "#FFF5EE" },
-			{ "name": "Sienna", "hex": "#A0522D" },
-			{ "name": "Silver", "hex": "#C0C0C0" },
-			{ "name": "SkyBlue", "hex": "#87CEEB" },
-			{ "name": "SlateBlue", "hex": "#6A5ACD" },
-			{ "name": "SlateGray", "hex": "#708090" },
-			{ "name": "SlateGrey", "hex": "#708090" },
-			{ "name": "Snow", "hex": "#FFFAFA" },
-			{ "name": "SpringGreen", "hex": "#00FF7F" },
-			{ "name": "SteelBlue", "hex": "#4682B4" },
-			{ "name": "Tan", "hex": "#D2B48C" },
-			{ "name": "Teal", "hex": "#008080" },
-			{ "name": "Thistle", "hex": "#D8BFD8" },
-			{ "name": "Tomato", "hex": "#FF6347" },
-			{ "name": "Turquoise", "hex": "#40E0D0" },
-			{ "name": "Violet", "hex": "#EE82EE" },
-			{ "name": "Wheat", "hex": "#F5DEB3" },
-			{ "name": "White", "hex": "#FFFFFF" },
-			{ "name": "WhiteSmoke", "hex": "#F5F5F5" },
-			{ "name": "Yellow", "hex": "#FFFF00" },
-			{ "name": "YellowGreen", "hex": "#9ACD32" }
-		];
-
-		test(`we should start with 0 and have more than 0 after loading colors`, () => {
-			expect(getNamedColors().size).toBe(0);
-			intializeNamedColors(resolvePath("./data/namedColors.json"));
-			expect(getNamedColors().size).toBeGreaterThan(0);
+		test(`Color.isName is false before named colors are initialized`, () => {
+			expect(Color.isName("red")).toBe(false);
+			expect(Color.from("red")).toBe(undefined);
 		});
 
-		defaultSimpleColors.forEach(simpleColor => {
-			test(tagLiterals`Color.from(${simpleColor.name}).hex === ${simpleColor.hex}`, () => {
-				expect(Color.from(simpleColor.name).hex).toBe(simpleColor.hex.toLowerCase());
+		test(`a missing data file is swallowed — init returns 0 and loads nothing`, () => {
+			expect(intializeNamedColors(resolvePath("./data/does-not-exist.json"))).toBe(0);
+			expect(Color.isName("red")).toBe(false);
+		});
+
+		test(`intializeNamedColors(dataFile) returns the map size: 147 lowercase names + 138 distinct hexa keys = 285`, () => {
+			// QUIRK: the docstring says "the number of colors added", but every entry adds a name key AND (first color for a hex) a hexa key.
+			expect(intializeNamedColors(resolvePath("./data/namedColors.json"))).toBe(285);
+		});
+
+		test(`a second call short-circuits — returns 0 without reading any file`, () => {
+			expect(Color.isName("red")).toBe(true); // guard: map is populated, so 0 can only come from the early return
+			// the bogus path would miss on disk; the already-populated map makes it irrelevant
+			expect(intializeNamedColors("/does/not/exist.json")).toBe(0);
+		});
+
+		describe("name lookups", () => {
+
+			test(`Color.from("AliceBlue").hex resolves a plain name`, () => {
+				expect(Color.from("AliceBlue")?.hex).toBe("#f0f8ff");
 			});
-			test(tagLiterals`Color.from(${simpleColor.hex}).names.includes(${simpleColor.name})`, () => {
-				expect(Color.from(simpleColor.hex).names.includes(simpleColor.name)).toBe(true);
+
+			test(`the fixture name "Darkorange" is stored lowercase and resolves from mixed case`, () => {
+				expect(Color.from("DarkOrange")?.hex).toBe("#ff8c00");
 			});
+
+			test(`Color.isName matches after initialization, case-insensitively`, () => {
+				expect(Color.isName("red")).toBe(true);
+				expect(Color.isName("Red")).toBe(true);
+			});
+
+			test(`Color.isName rejects strings that are not names`, () => {
+				expect(Color.isName("notacolor")).toBe(false);
+			});
+
 		});
 
-		test(`Color.from("aqua").names equals ["Aqua","Cyan"]`, () => {
-			expect(Color.from("aqua").names).toStrictEqual(["Aqua","Cyan"]);
-			expect(Color.from("cyan").names).toStrictEqual(["Aqua","Cyan"]);
+		describe("names attached to colors", () => {
+
+			test(`Color.from("#f0f8ff").names includes "AliceBlue"`, () => {
+				expect(Color.from("#f0f8ff")?.names).toContain("AliceBlue");
+			});
+
+			test(`unnamed colors keep an empty names array`, () => {
+				expect(Color.from("#80ff00")?.names).toStrictEqual([]);
+			});
+
+			test(`Color.from("aqua").names equals ["Aqua","Cyan"] — both spellings share one hex`, () => {
+				expect(Color.from("aqua")?.names).toStrictEqual(["Aqua", "Cyan"]);
+				expect(Color.from("cyan")?.names).toStrictEqual(["Aqua", "Cyan"]);
+			});
+
+			test(`Color.from("gray").names equals ["Gray","Grey"]`, () => {
+				expect(Color.from("gray")?.names).toStrictEqual(["Gray", "Grey"]);
+				expect(Color.from("grey")?.hex).toBe("#808080");
+			});
+
 		});
+
+		describe("quirks", () => {
+
+			test(`name lookup lowercases the input — Color.from("AQUA") resolves`, () => {
+				expect(Color.from("AQUA")?.names).toStrictEqual(["Aqua", "Cyan"]);
+			});
+
+			test(`uppercase hex also resolves names because named colors are keyed by lowercase hexa`, () => {
+				expect(Color.from("#00FFFF")?.names).toStrictEqual(["Aqua", "Cyan"]);
+			});
+
+			test(`QUIRK: colors sharing a hex return the SAME mutable ColorData — aqua and cyan alias one object`, () => {
+				const aqua = Color.from("aqua");
+				expect(aqua?.hex).toBe("#00ffff"); // guard against both sides being undefined
+				expect(aqua?.data).toBe(Color.from("cyan")?.data);
+				expect(aqua?.names).toBe(Color.from("cyan")?.names);
+			});
+
+			test(`QUIRK: the shared names array is one reference — mutating it via "gray" would mutate "grey" too`, () => {
+				const gray = Color.from("gray");
+				expect(gray?.names).toStrictEqual(["Gray", "Grey"]); // guard against both sides being undefined
+				expect(gray?.names).toBe(Color.from("grey")?.names);
+			});
+
+			test(`QUIRK: lighten/darken that clamp onto a named hex inherit its name and shared data`, () => {
+				const white = Color.from("#ffffff");
+				expect(white?.lighten().names).toStrictEqual(["White"]);
+				expect(Color.from("black")?.darken().names).toStrictEqual(["Black"]);
+			});
+
+			test(`QUIRK: darken(0) on a named color returns the identical shared data object`, () => {
+				const white = Color.from("white");
+				if (!white) throw new Error("named colors should be initialized by earlier tests in this file");
+				expect(white.hex).toBe("#ffffff");
+				expect(white.darken(0).data).toBe(white.data);
+			});
+
+		});
+
+		test(`every fixture entry round-trips: name resolves to its hex and the hex carries the name back`, () => {
+			const filePath = resolvePath("./data/namedColors.json");
+			const fixture = JSON.parse(readFileSync(filePath).toString()) as { name: string; hex: string }[];
+			expect(fixture.length).toBe(147);
+
+			for (const { name, hex } of fixture) {
+				expect(Color.from(name)?.hex, `${name} should resolve to ${hex}`).toBe(hex.toLowerCase());
+				expect(Color.from(hex)?.names?.includes(name), `hex ${hex} should carry the name ${name}`).toBe(true);
+			}
+		});
+
 	});
 });
