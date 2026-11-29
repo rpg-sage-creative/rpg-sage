@@ -1,3 +1,8 @@
+/**
+ * @TODO Decide if this is meant to get the start of a day or the end of a day.
+ * Is midnight the start or end of a day?
+ * Not used anywhere yet, anyway ...
+ */
 
 /** Returns a date that represents midnight for the given date (or current if none given). */
 export function getMidnight(): Date;

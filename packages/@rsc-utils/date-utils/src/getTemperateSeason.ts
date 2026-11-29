@@ -1,8 +1,14 @@
 import { isDate } from "node:util/types";
-import { Hemisphere } from "./Hemisphere.js";
-import type { Season } from "./Season.js";
-import { TemperateSeason } from "./TemperateSeason.js";
-import { flipSeasonForHemisphere } from "./internal/flipSeasonForHemisphere.js";
+import { Hemisphere, TemperateSeason, type Season } from "./enums.js";
+import { getOppositeSeason } from "./getOppositeSeason.js";
+
+const TEMPERATE_SEASON_PER_MONTH: readonly TemperateSeason[] = [
+	TemperateSeason.Winter, TemperateSeason.Winter,
+	TemperateSeason.Spring, TemperateSeason.Spring, TemperateSeason.Spring,
+	TemperateSeason.Summer, TemperateSeason.Summer, TemperateSeason.Summer,
+	TemperateSeason.Fall, TemperateSeason.Fall, TemperateSeason.Fall,
+	TemperateSeason.Winter
+];
 
 /** Returns the Meteorological season that corresponds with the current date in the Nothern hemisphere. */
 export function getTemperateSeason(): TemperateSeason;
@@ -18,18 +24,12 @@ export function getTemperateSeason(date: Date, hemisphere: Hemisphere): Temperat
 
 export function getTemperateSeason(...args: (Date | Hemisphere)[]): TemperateSeason {
 	const date = args.find(isDate) ?? new Date();
-	const season = [
-		TemperateSeason.Winter, TemperateSeason.Winter,
-		TemperateSeason.Spring, TemperateSeason.Spring, TemperateSeason.Spring,
-		TemperateSeason.Summer, TemperateSeason.Summer, TemperateSeason.Summer,
-		TemperateSeason.Fall, TemperateSeason.Fall, TemperateSeason.Fall,
-		TemperateSeason.Winter
-	][date.getMonth()]!;
+	const season = TEMPERATE_SEASON_PER_MONTH[date.getMonth()]!;
 
 	const hemisphere = args.find(arg => Hemisphere[arg as Hemisphere] !== undefined) as Hemisphere ?? Hemisphere.Northern;
 	if (hemisphere === Hemisphere.Northern) {
 		return season;
 	}
 
-	return flipSeasonForHemisphere(season as number as Season) as number as TemperateSeason;
+	return getOppositeSeason(season as number as Season) as number as TemperateSeason;
 }

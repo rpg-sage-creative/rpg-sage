@@ -1,4 +1,4 @@
-import { Day } from "./Day.js";
+import { Day } from "./enums.js";
 
 export type DayName = keyof typeof Day;
 

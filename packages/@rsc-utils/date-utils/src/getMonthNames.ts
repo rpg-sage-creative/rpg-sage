@@ -1,4 +1,4 @@
-import { Month } from "./Month.js";
+import { Month } from "./enums.js";
 
 export type MonthName = keyof typeof Month;
 

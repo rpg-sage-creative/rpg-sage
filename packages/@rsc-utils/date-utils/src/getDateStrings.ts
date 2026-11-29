@@ -1,5 +1,4 @@
-import type { DateLike } from "./DateLike.js";
-import type { DateStrings } from "./DateStrings.js";
+import type { DateLike, DateStrings } from "./types.js";
 
 /** Returns a TDateStrings type for a new Date() */
 export function getDateStrings(): DateStrings;
@@ -8,13 +7,13 @@ export function getDateStrings(): DateStrings;
 export function getDateStrings(date: DateLike): DateStrings;
 
 export function getDateStrings(dt: DateLike = new Date()): DateStrings {
-	const year = String(dt.getFullYear());
+	const year = String(dt.getFullYear()).padStart(4, "0");
 	const month = String(dt.getMonth() + 1).padStart(2, "0");
 	const day = String(dt.getDate()).padStart(2, "0");
 	const hours = String(dt.getHours()).padStart(2, "0");
 	const minutes = String(dt.getMinutes()).padStart(2, "0");
 	const seconds = String(dt.getSeconds()).padStart(2, "0");
-	const milli = String(dt.getMilliseconds()).slice(0, 3).padEnd(3, "0");
+	const milli = String(dt.getMilliseconds()).padStart(3, "0");
 
 	const date = `${year}-${month}-${day}`;
 	const time = `${hours}:${minutes}:${seconds}.${milli}`;

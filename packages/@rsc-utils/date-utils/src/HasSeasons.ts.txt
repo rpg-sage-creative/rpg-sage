@@ -1,5 +1,4 @@
-import type { TemperateSeason } from "./TemperateSeason.js";
-import type { TropicalSeason } from "./TropicalSeason.js";
+import type { TemperateSeason, TropicalSeason } from "./enums.js";
 
 export interface HasSeasons {
 	temperateSeason: TemperateSeason;

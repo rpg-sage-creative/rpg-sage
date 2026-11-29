@@ -1,0 +1,12 @@
+import type { Month } from "./enums.js";
+import { getDaysPerMonth } from "./getDaysPerMonth.js";
+
+/**
+ * Returns the number of days in the given month.
+ * Assumes a valid numeric Month value (0-11).
+ */
+export function getDaysInMonth(month: Month): number;
+export function getDaysInMonth(month: number): number | undefined;
+export function getDaysInMonth(month: Month): number {
+	return getDaysPerMonth()[month]!;
+}
