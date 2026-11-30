@@ -1,6 +1,5 @@
-import { randomInt } from "node:crypto";
-import { MaxItemsCount } from "./const.js";
-import { safeIntegerTypeError } from "../internal/safeIntegerTypeError.js";
+import { MAX_ITEMS_COUNT } from "./const.js";
+import { randomIndex } from "./randomIndex.js";
 
 type Unique = boolean | "byIndex" | "byValue";
 
@@ -9,56 +8,33 @@ type Options = {
 	unique?: Unique;
 };
 
-/**
- * Returns an array of random values from the array.
- * @param array array of values to select from
- * @param count number of random values to choose
- */
-export function randomItems<T>(array: T[], count: number): T[];
+export function randomItems<T>(items: ArrayLike<T> | Set<T>, count: number, options?: Options): T[] {
+	// to use filter/map we need a true array
+	const array = items && !Array.isArray(items)
+		? Array.from<T>(items)
+		: items as T[];
 
-/**
- * @deprecated
- * Returns an array of random values from the array.
- * @param array array of values to select from
- * @param count number of random values to choose
- * @param unique if true, the same value (using .includes) will not be selected twice
- */
-export function randomItems<T>(array: T[], count: number, unique?: boolean): T[];
-
-/**
- * Returns an array of random values from the array.
- * @param array array of values to select from
- * @param count number of random values to choose
- * @param unique if true, the same value (using .includes) will not be selected twice
- */
-export function randomItems<T>(array: T[], count: number, options?: Options): T[];
-
-export function randomItems<T>(array: T[], count: number, options?: boolean | Options): T[] {
-	if (typeof(count) !== "number") {
-		throw safeIntegerTypeError("count", 1, MaxItemsCount, count);
-	}
-
-	// early exit for bad arguments
+	// early exit for empty/nil array
 	if (!array?.length) {
 		return [];
-		// throw RangeError("randomItems(array, count) array must have values");
 	}
-	if (count < 1 || count > MaxItemsCount) {
+
+	// early exit for invalid count
+	if (!Number.isSafeInteger(count) || count < 1 || count > MAX_ITEMS_COUNT) {
 		return [];
-		// throw RangeError("randomItems(array, count) count must be greater than 0");
 	}
 
 	// parse options
-	const { unique } = typeof(options) === "boolean" ? { unique:options } : options ?? {};
+	const unique = options?.unique;
 
 	if (unique) {
 		// if we are getting unique items by value, we need to filter down to unique values
-		if (unique === "byValue") {
-			array = array.filter((o, i, a) => a.indexOf(o) === i);
-		}
+		const uniqueArray = unique === "byValue"
+			? array.filter((o, i, a) => a.indexOf(o) === i)
+			: array;
 
-		// now that the array is correct, we can get unique values by index
-		return uniqueByIndex(array.length, count).map(index => array[index]) as T[];
+		// now that the array is correct, we can get unique values by index (index space must match uniqueArray)
+		return uniqueByIndex(uniqueArray.length, count).map(index => uniqueArray[index]) as T[];
 	}
 
 	// return non unique results
@@ -71,8 +47,8 @@ function notUnique(arrayLength: number, count: number): number[] {
 	const out = new Array<number>(count);
 
 	// fill with random indexes
-	for (let i = 0; i < count; i++) {
-		out[i] = randomInt(arrayLength);
+	for (let counter = 0; counter < count; counter++) {
+		out[counter] = randomIndex(arrayLength);
 	}
 
 	// return indexes
@@ -91,15 +67,15 @@ function uniqueByIndex(arrayLength: number, count: number): number[] {
 	const out = new Array<number>(total);
 
 	// iterate until we have our total
-	for (let i = 0; i < total; i++) {
-		// randomly generate index
-		const randomIndex = randomInt(indexes.length);
+	for (let counter = 0; counter < total; counter++) {
+		// randomly pick one of the remaining indexes
+		const index = randomIndex(indexes.length);
 
 		// get an unused index from that random index
-		out[i] = indexes[randomIndex]!;
+		out[counter] = indexes[index]!;
 
 		// remove the index just used
-		indexes.splice(randomIndex, 1);
+		indexes.splice(index, 1);
 	}
 
 	return out;

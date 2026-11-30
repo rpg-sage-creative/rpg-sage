@@ -35,7 +35,7 @@ export function rollDiceString(diceString: string): number | undefined {
 	const cleanDiceString = diceString?.replaceAll(" ", "");
 
 	const coerced = +cleanDiceString;
-	if (!isNaN(coerced)) {
+	if (Number.isFinite(coerced)) {
 		return coerced;
 	}
 
@@ -46,7 +46,7 @@ export function rollDiceString(diceString: string): number | undefined {
 
 	const { dSign, dCount, dSides, mSign, mValue } = match.groups as SimpleDiceGroups;
 
-	const sum = rollDice(+dCount, +dSides).reduce((total, value) => total + (value as number), 0);
+	const sum = rollDice(+dCount, +dSides).reduce((total, value) => total + value, 0);
 	const val = sum * (dSign === "-" ? -1 : 1);
 	const mod = +(mValue ?? 0) * (mSign === "-" ? -1 : 1);
 

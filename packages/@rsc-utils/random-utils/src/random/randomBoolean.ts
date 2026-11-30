@@ -1,6 +1,9 @@
-import { randomInt } from "node:crypto";
+import { randomInt } from "./randomInt.js";
 
-/** Randomly returns true or a false. Convenience for `crypto.randomInt(2) === 1` */
+/**
+ * Returns a random boolean.
+ * Convenience for `randomInt(0, 1) === 1`.
+ */
 export function randomBoolean(): boolean {
-	return randomInt(2) === 1;
+	return randomInt(0, 1) === 1;
 }

@@ -1,41 +1,38 @@
-import { safeIntegerTypeError } from "../internal/safeIntegerTypeError.js";
-import { MaxDiceCount, MaxDieSides } from "./const.js";
-import { randomInt } from "node:crypto";
+import { randomInt } from "../random/randomInt.js";
+import { MAX_DICE_COUNT, MAX_DIE_SIDES } from "./const.js";
 
 /**
  * Returns the results of multiple die rolls.
- * Can throw TypeError.
+ * Convenience for `randomInt(1, sides)` `count` times with some bounds checking.
+ * If count < 1 || count > MAX_DICE_COUNT (100) then [] is returned.
+ * If sides === 1 then an array of 1s is returned.
+ * If sides < 1 || sides > MAX_DIE_SIDES (1000) then [] is returned.
+ * Returns [] for invalid `sides`.
  */
 export function rollDice(count: number, sides: number): number[] {
-	if (typeof(count) !== "number") {
-		throw safeIntegerTypeError("count", 1, MaxDiceCount, count);
-	}
-	if (typeof(sides) !== "number") {
-		throw safeIntegerTypeError("sides", 1, MaxDieSides, sides);
-	}
-
 	// check count bounds
-	if (count < 1 || count > MaxDiceCount) {
+	if (!Number.isSafeInteger(count) || count < 1 || count > MAX_DICE_COUNT) {
 		return [];
 	}
 
 	// check sides bounds
-	if (!sides || sides < 1 || sides > MaxDieSides) {
+	if (!Number.isSafeInteger(sides) || sides < 1 || sides > MAX_DIE_SIDES) {
 		return [];
-	}
-
-	// let's simplify the output
-	if (sides === 1) {
-		return [count];
 	}
 
 	// create array
 	const rolls = new Array<number>(count);
 
-	// roll for each index
-	for (let i = 0; i < count; i++) {
-		// a die is 1 to sides; randomInt(sides) is 0 to sides - 1
-		rolls[i] = randomInt(sides) + 1;
+	// let's simplify the output
+	if (sides === 1) {
+		rolls.fill(1);
+
+	}else {
+		// roll for each index
+		for (let i = 0; i < count; i++) {
+			// a die is 1 to sides (inclusive)
+			rolls[i] = randomInt(1, sides);
+		}
 	}
 
 	// return array

@@ -1,73 +1,114 @@
-import { tagLiterals } from "@rsc-tools/dev-scripts";
 import { describe, expect, test } from "vitest";
-import { rollDice, MaxDiceCount, MaxDieSides } from "../../build/index.js";
+import { rollDice, MAX_DICE_COUNT, MAX_DIE_SIDES } from "../../build/index.js";
+
+// out-of-contract arguments are cast on purpose: these tests pin down what the runtime guards actually do.
+const outOfContract = (value: unknown): number => value as number;
 
 describe("random", () => {
 	describe("rollDice", () => {
 
-		const buildTest = (count, { sides }) => {
-			if (typeof(count) !== "number") return { count, sides, values:[], throws:true };
-			if (typeof(sides) !== "number") return { count, sides, values:[], throws:true };
-			if (count < 1 || count > MaxDiceCount) return { count, sides, values:[] };
-			if (!sides || sides < 1 || sides > MaxDieSides) return { count, sides, values:[] };
-			if (sides === 1) return { count, sides, values:[count] };
-			if (sides !== Math.round(sides)) return { count, sides, values:[], throws:true };
-			return { count, sides, values: new Array(sides).fill().map((_, i)=>i + 1) };
-		};
+		describe("invalid types resolve to [] (never throws)", () => {
 
-		const tests = [
-			// null counts as 0; but as it is typed we shouldn't have to worry about it
-			{ sides:null },
+			test(`string count → []`, () => {
+				expect(rollDice(outOfContract("3"), 6)).toEqual([]);
+			});
 
-			{ sides:undefined },
-			{ sides:"null" },
+			test(`string sides → []`, () => {
+				expect(rollDice(3, outOfContract("6"))).toEqual([]);
+			});
 
-			{ sides:-1     },
-			{ sides:0,     },
-			{ sides:1,     },
-			{ sides:1.2,   },
-			{ sides:2,     },
-			{ sides:3,     },
-			{ sides:4,     },
-			{ sides:6,     },
-			{ sides:8,     },
-			{ sides:10,    },
-			{ sides:12,    },
-			{ sides:20,    },
-			{ sides:30,    },
-			{ sides:100,   },
-			{ sides:500,   },
-			{ sides:1000,  },
-			{ sides:10000, },
-		]
-		.map((test) => [null,-1,0,1,2,3,100,1000,"null"].map(count => buildTest(count, test)))
-		.flat();
+			test(`null count → []`, () => {
+				expect(rollDice(outOfContract(null), 6)).toEqual([]);
+			});
 
-		tests.forEach(({ count, sides, values, throws }) => {
-			if (throws) {
-				test(tagLiterals`rollDice(${count}, ${sides}) to throw`, () => {
-					expect(() => rollDice(count, sides)).toThrow();
-				});
-			}else if (!values.length) {
-				test(tagLiterals`rollDice(${count}, ${sides}) to be []`, () => {
-					for (let i = 0; i < 1000; i++) {
-						expect(rollDice(count, sides)).toEqual([]);
-					}
-				});
-			}else if (sides === 1) {
-				test(tagLiterals`rollDice(${count}, ${sides}) to be ${[count]}`, () => {
-					for (let i = 0; i < 1000; i++) {
-						expect(rollDice(count, sides)).toEqual([count]);
-					}
-				});
-			}else {
-				test(tagLiterals`rollDice(${count}, ${sides}) to be in ${values.length?[values[0],"...",values[values.length-1]]:[]}`, () => {
-					for (let i = 0; i < 1000; i++) {
-						const rolls = rollDice(count, sides);
-						rolls.every(roll => expect(values.includes(roll)).toBe(true));
-					}
-				});
-			}
+			test(`undefined sides → []`, () => {
+				expect(rollDice(3, outOfContract(undefined))).toEqual([]);
+			});
+
+		});
+
+		describe("out-of-range arguments return []", () => {
+
+			test(`count -1 → []`, () => {
+				expect(rollDice(-1, 6)).toEqual([]);
+			});
+
+			test(`count 0 → []`, () => {
+				expect(rollDice(0, 6)).toEqual([]);
+			});
+
+			test(`count above MAX_DICE_COUNT → []`, () => {
+				expect(rollDice(MAX_DICE_COUNT + 1, 6)).toEqual([]);
+			});
+
+			test(`sides 0 → [] (falsy check)`, () => {
+				expect(rollDice(2, 0)).toEqual([]);
+			});
+
+			test(`sides -1 → []`, () => {
+				expect(rollDice(2, -1)).toEqual([]);
+			});
+
+			test(`sides above MAX_DIE_SIDES → []`, () => {
+				expect(rollDice(2, MAX_DIE_SIDES + 1)).toEqual([]);
+			});
+
+		});
+
+		describe("invalid numbers resolve to [] like invalid types", () => {
+
+			test(`NaN count → [] (no longer RangeError from new Array(count))`, () => {
+				expect(rollDice(NaN, 6)).toEqual([]);
+			});
+
+			test(`fractional sides with a zero count → []`, () => {
+				expect(rollDice(0, 1.5)).toEqual([]);
+			});
+
+			test(`fractional sides with a valid count → []`, () => {
+				expect(rollDice(1, 1.5)).toEqual([]);
+			});
+
+		});
+
+		describe("d1 shortcut", () => {
+
+			test(`sides === 1 returns count entries of 1 (fixed from the old single-entry [count] collapse)`, () => {
+				expect(rollDice(3, 1)).toEqual([1, 1, 1]);
+			});
+
+		});
+
+		describe("normal rolls", () => {
+
+			test(`rollDice(3, 6) returns exactly 3 values in 1..6`, () => {
+				for (let i = 0; i < 1000; i++) {
+					const rolls = rollDice(3, 6);
+					expect(rolls.length).toBe(3);
+					rolls.forEach(roll => {
+						expect(roll).toBeGreaterThanOrEqual(1);
+						expect(roll).toBeLessThanOrEqual(6);
+					});
+				}
+			});
+
+			test(`MAX_DICE_COUNT boundary returns exactly MAX_DICE_COUNT values`, () => {
+				for (let i = 0; i < 50; i++) {
+					expect(rollDice(MAX_DICE_COUNT, 6).length).toBe(MAX_DICE_COUNT);
+				}
+			});
+
+			test(`MAX_DIE_SIDES boundary rolls stay in 1..MAX_DIE_SIDES`, () => {
+				for (let i = 0; i < 50; i++) {
+					const rolls = rollDice(2, MAX_DIE_SIDES);
+					expect(rolls.length).toBe(2);
+					rolls.forEach(roll => {
+						expect(roll).toBeGreaterThanOrEqual(1);
+						expect(roll).toBeLessThanOrEqual(MAX_DIE_SIDES);
+					});
+				}
+			});
+
 		});
 
 	});
