@@ -1,0 +1,44 @@
+/**
+ * Calculates the human-readable time interval between two inputs.
+ * Coerces inputs into Date objects automatically.
+ */
+function getTimeInterval(arg1, arg2) {
+  const date1 = new Date(arg1);
+  const date2 = new Date(arg2);
+
+  // Validate dates
+  if (isNaN(date1) || isNaN(date2)) {
+    return 'Invalid date provided';
+  }
+
+  const diffInMs = Math.abs(date2 - date1);
+
+  const units = [
+    { name: 'week', ms: 7 * 24 * 60 * 60 * 1000 },
+    { name: 'day', ms: 24 * 60 * 60 * 1000 },
+    { name: 'hour', ms: 60 * 60 * 1000 },
+    { name: 'minute', ms: 60 * 1000 },
+    { name: 'second', ms: 1000 },
+    { name: 'millisecond', ms: 1 },
+  ];
+
+  for (const unit of units) {
+    if (diffInMs >= unit.ms) {
+      const count = Math.floor(diffInMs / unit.ms);
+      return `${count} ${unit.name}${count !== 1 ? 's' : ''}`;
+    }
+  }
+
+  return '0 milliseconds';
+}
+
+// Test cases
+const now = new Date();
+const oneHourAgo = new Date(Date.now() - 60 * 60 * 1000);
+const threeWeeksAgo = new Date(Date.now() - 3 * 7 * 24 * 60 * 60 * 1000);
+const fewMsAgo = new Date(Date.now() - 4);
+
+console.log(getTimeInterval(now, oneHourAgo));      // "1 hour"
+console.log(getTimeInterval(now, threeWeeksAgo));   // "3 weeks"
+console.log(getTimeInterval(now, fewMsAgo));        // "4 milliseconds"
+console.log(getTimeInterval('2023-01-01', '2023-01-02')); // "1 day"
