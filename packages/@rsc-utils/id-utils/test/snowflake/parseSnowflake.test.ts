@@ -1,30 +1,69 @@
-import { tagLiterals } from "@rsc-tools/dev-scripts";
 import { describe, expect, test } from "vitest";
-import { parseSnowflake, generateSnowflake } from "../../build/index.js";
+import { generateSnowflake, NIL_SNOWFLAKE, parseSnowflake } from "../../build/index.js";
 
-describe("parseSnowflake", () => {
+const short = "123456789012345";
+const min = "1234567890123456";
+const id = generateSnowflake();
 
-	const short = "123456789012345";
-	const min = "1234567890123456";
-	const id = generateSnowflake();
-	const channelId = `<#${id}>`;
-	const roleId = `<@&${id}>`;
-	const userId = `<@${id}>`;
-	const control = "control";
+describe("snowflake", () => {
+	describe("parseSnowflake", () => {
 
-	const tests = [
-		{ input:short, expected:undefined },
-		{ input:min, expected:min },
-		{ input:id, expected:id },
-		{ input:channelId, expected:id },
-		{ input:roleId, expected:id },
-		{ input:userId, expected:id },
-		{ input:control, expected:undefined },
-	];
+		describe("bare ids", () => {
 
-	tests.forEach(({ input, expected }) => {
-		test(tagLiterals`parseSnowflake(${input}) === ${expected}`, () => {
-			expect(parseSnowflake(input)).toBe(expected);
+			test(`parses a snowflake-shaped string`, () => {
+				expect(parseSnowflake(min)).toBe(min);
+			});
+
+			test(`parses a freshly generated snowflake`, () => {
+				expect(parseSnowflake(id)).toBe(id);
+			});
+
+			test(`NIL_SNOWFLAKE parses to itself (zeros are digits)`, () => {
+				expect(parseSnowflake(NIL_SNOWFLAKE)).toBe(NIL_SNOWFLAKE);
+			});
+
+			test(`captures all digits of a longer run, not just 16`, () => {
+				expect(parseSnowflake("12345678901234567")).toBe("12345678901234567");
+			});
+
 		});
+
+		describe("discord mentions", () => {
+
+			test(`extracts the id from a channel mention`, () => {
+				expect(parseSnowflake(`<#${id}>`)).toBe(id);
+			});
+
+			test(`extracts the id from a role mention`, () => {
+				expect(parseSnowflake(`<@&${id}>`)).toBe(id);
+			});
+
+			test(`extracts the id from a user mention`, () => {
+				expect(parseSnowflake(`<@${id}>`)).toBe(id);
+			});
+
+		});
+
+		describe("no match", () => {
+
+			test(`too short returns undefined`, () => {
+				expect(parseSnowflake(short)).toBeUndefined();
+			});
+
+			test(`"control" returns undefined`, () => {
+				expect(parseSnowflake("control")).toBeUndefined();
+			});
+
+			test(`word boundaries intentionally block ids embedded in longer alphanumeric runs`, () => {
+				expect(parseSnowflake(`abc${min}def`)).toBeUndefined();
+			});
+
+			test(`nil input returns undefined`, () => {
+				expect(parseSnowflake(undefined)).toBeUndefined();
+				expect(parseSnowflake(null)).toBeUndefined();
+			});
+
+		});
+
 	});
 });

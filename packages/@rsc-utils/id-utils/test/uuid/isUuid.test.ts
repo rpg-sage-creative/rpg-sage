@@ -1,14 +1,38 @@
-import { tagLiterals } from "@rsc-tools/dev-scripts";
 import { describe, expect, test } from "vitest";
-import { isUuid } from "../../build/index.js";
-import { getTests } from "./getTests.mjs";
+import { generateUuid, isUuid, MAX_UUID, NIL_UUID } from "../../build/index.js";
 
-describe("isUuid", () => {
-	const { uuid, tests } = getTests("isUuid");
+const uuid = "e86b3bb5-43b2-4a13-af43-62ae79c5b081";
 
-	tests.forEach(({ input, isUuidResult, isNilUuidResult, isMaxUuidResult, isNonNilUuidResult, orNilUuidResult }) => {
-		test(tagLiterals`isUuid(${input}) === ${isUuidResult}`, () => {
-			expect(isUuid(input)).toBe(isUuidResult);
+describe("uuid", () => {
+	describe("isUuid", () => {
+
+		test(`isUuid(uuid) === true`, () => {
+			expect(isUuid(uuid)).toBe(true);
 		});
+
+		test(`a freshly generated uuid is valid`, () => {
+			expect(isUuid(generateUuid())).toBe(true);
+		});
+
+		test(`uppercase input is accepted regardless of case`, () => {
+			expect(isUuid(uuid.toUpperCase())).toBe(true);
+		});
+
+		test(`NIL_UUID and MAX_UUID are both valid uuids`, () => {
+			expect(isUuid(NIL_UUID)).toBe(true);
+			expect(isUuid(MAX_UUID)).toBe(true);
+		});
+
+		test(`a snowflake is not a uuid`, () => {
+			expect(isUuid("644942473315090434")).toBe(false);
+		});
+
+		test(`"control" and non-strings are false`, () => {
+			expect(isUuid("control")).toBe(false);
+			for (const value of [null, undefined, NaN] as unknown[]) {
+				expect(isUuid(value as never)).toBe(false);
+			}
+		});
+
 	});
 });
