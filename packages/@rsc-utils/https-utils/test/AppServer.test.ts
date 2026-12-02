@@ -1,0 +1,225 @@
+import { once } from "node:events";
+import type { Server } from "node:http";
+import type { AddressInfo } from "node:net";
+import { afterEach, describe, expect, test } from "vitest";
+import { AppServer } from "../build/index.js";
+
+// servers bound during a test, force-closed in afterEach (AppServer.destroy() does NOT close the listening socket)
+const openServers: Server[] = [];
+
+function track(server?: Server): void {
+	if (server) {
+		openServers.push(server);
+	}
+}
+
+// create() + bind to an ephemeral port; returns the bound port (no listen()/captureProcessExit side effects)
+async function serve(app: AppServer<any>): Promise<number> {
+	app.create();
+	const server = app.server!;
+	track(server);
+	if (!server.listening) {
+		await once(server.listen(0), "listening");
+	}
+	return (server.address() as AddressInfo).port;
+}
+
+// for listen()/start(), which already called server.listen(0); waits for the bound port
+async function ready(app: AppServer<any>): Promise<number> {
+	const server = app.server!;
+	track(server);
+	if (!server.listening) {
+		await once(server, "listening");
+	}
+	return (server.address() as AddressInfo).port;
+}
+
+function post(port: number, body?: string): Promise<Response> {
+	return fetch(`http://127.0.0.1:${port}/`, { method:"POST", body });
+}
+
+const jsonHandler = async (buf: Buffer): Promise<any> => ({ statusCode:200, contentType:"application/json", body:{ echo:buf.toString() } });
+
+afterEach(async () => {
+	while (openServers.length) {
+		const server = openServers.pop()!;
+		if (server.listening) {
+			server.close(); // stop accepting new connections and schedule the "close" event
+			server.closeAllConnections(); // force-kill any keep-alive sockets so "close" fires promptly
+			await once(server, "close");
+		}
+	}
+});
+
+describe("https", () => {
+	describe("AppServer", () => {
+
+		describe("request handling", () => {
+
+			test(`POST returns the bufferHandler's status, content-type and JSON body`, async () => {
+				const app = new AppServer<any>("T", { bufferHandler:jsonHandler });
+				const port = await serve(app);
+
+				const res = await post(port, "hi");
+				expect(res.status).toBe(200);
+				expect(res.headers.get("content-type")).toContain("application/json");
+				await expect(res.json()).resolves.toEqual({ echo:"hi" });
+			});
+
+			test(`POST forwards the concatenated request body to the handler as a Buffer`, async () => {
+				const app = new AppServer<any>("T", { bufferHandler:jsonHandler });
+				const port = await serve(app);
+
+				const res = await post(port, "payload");
+				await expect(res.json()).resolves.toEqual({ echo:"payload" });
+			});
+
+			test(`a throwing bufferHandler is caught and returned as a 500 Unknown Error`, async () => {
+				const app = new AppServer<any>("T", { bufferHandler:async (): Promise<any> => { throw new Error("boom"); } });
+				const port = await serve(app);
+
+				const res = await post(port, "x");
+				expect(res.status).toBe(500);
+				await expect(res.json()).resolves.toEqual({ error:"Unknown Error" });
+			});
+
+			test(`a non-POST request is rejected with 405 Method not allowed`, async () => {
+				const app = new AppServer<any>("T", { bufferHandler:jsonHandler });
+				const port = await serve(app);
+
+				const res = await fetch(`http://127.0.0.1:${port}/`);
+				expect(res.status).toBe(405);
+				await expect(res.json()).resolves.toEqual({ error:"Method not allowed!" });
+			});
+
+			test(`POST with no bufferHandler ends the response empty with a 200`, async () => {
+				const app = new AppServer<any>("T", {} as any);
+				const port = await serve(app);
+
+				const res = await post(port, "x");
+				expect(res.status).toBe(200);
+				expect(await res.text()).toBe("");
+			});
+
+		});
+
+		describe("output coercion (ensureOutput)", () => {
+
+			test(`a Buffer body is streamed through unchanged`, async () => {
+				const payload = Buffer.from([1, 2, 3]);
+				const app = new AppServer<any>("T", { bufferHandler:async (): Promise<any> => ({ statusCode:200, contentType:"application/octet-stream", body:payload }) });
+				const port = await serve(app);
+
+				const res = await post(port, "");
+				expect(res.headers.get("content-type")).toContain("application/octet-stream");
+				expect([...new Uint8Array(await res.arrayBuffer())]).toEqual([1, 2, 3]);
+			});
+
+			test(`an object body is JSON-stringified`, async () => {
+				const app = new AppServer<any>("T", { bufferHandler:async (): Promise<any> => ({ statusCode:201, contentType:"application/json", body:{ ok:true } }) });
+				const port = await serve(app);
+
+				const res = await post(port, "");
+				expect(res.status).toBe(201);
+				await expect(res.json()).resolves.toEqual({ ok:true });
+			});
+
+			test(`a null body becomes the "null or undefined output" error json`, async () => {
+				const app = new AppServer<any>("T", { bufferHandler:async (): Promise<any> => ({ statusCode:200, contentType:"application/json", body:null }) });
+				const port = await serve(app);
+
+				const res = await post(port, "");
+				await expect(res.json()).resolves.toEqual({ error:"null or undefined output" });
+			});
+
+		});
+
+		describe("lifecycle handlers", () => {
+
+			test(`createdHandler runs once and create() is idempotent`, () => {
+				let created = 0;
+				const app = new AppServer<any>("T", { bufferHandler:jsonHandler, createdHandler:() => { created++; } });
+				app.create();
+				const first = app.server;
+				app.create();
+
+				expect(created).toBe(1);
+				expect(app.server).toBe(first);
+			});
+
+			test(`startHandler runs once when listen() first binds`, async () => {
+				let started = 0;
+				const app = new AppServer<any>("T", { bufferHandler:jsonHandler, startHandler:() => { started++; } });
+				await ready(app.listen(0));
+
+				expect(started).toBe(1);
+			});
+
+			test(`destroyHandler runs and destroy() closes the listening socket and clears refs`, async () => {
+				let destroyed = 0;
+				const app = new AppServer<any>("T", { bufferHandler:jsonHandler, destroyHandler:() => { destroyed++; } });
+				await ready(app.listen(0));
+				const server = app.server!;
+				expect(server.listening).toBe(true);
+
+				app.destroy();
+
+				expect(destroyed).toBe(1);
+				expect(server.listening).toBe(false); // destroy() now calls server.close() (was the port leak)
+				expect(app.server).toBeUndefined();
+				expect(app.handlers).toBeUndefined();
+			});
+
+			test(`destroy() lets the same instance listen again`, async () => {
+				const app = new AppServer<any>("T", { bufferHandler:jsonHandler });
+				await ready(app.listen(0));
+
+				app.destroy(); // resets the started guard and releases the socket
+				const port = await ready(app.listen(0)); // re-listen would crash if destroy() left the guard set
+
+				expect(app.server?.listening).toBe(true);
+				expect(port).toBeGreaterThan(0);
+			});
+
+		});
+
+		describe("listen/start guards", () => {
+
+			test(`listen is idempotent — a second call returns this without re-binding or re-running startHandler`, async () => {
+				let started = 0;
+				const app = new AppServer<any>("T", { bufferHandler:jsonHandler, startHandler:() => { started++; } });
+				await ready(app.listen(0));
+
+				const ret = app.listen(6000); // previously re-ran create()/server.listen() → ERR_SERVER_ALREADY_LISTEN
+				expect(ret).toBe(app);
+				expect(started).toBe(1); // startHandler not re-run
+			});
+
+			test(`DESIGN: listen is idempotent even on ephemeral port 0 (guard no longer depends on port truthiness)`, async () => {
+				const app = new AppServer<any>("T", { bufferHandler:jsonHandler });
+				await ready(app.listen(0));
+
+				expect(app.port).toBe(0); // requested port retained
+				const ret = app.listen(7000); // would previously re-bind and crash on the already-listening server
+				expect(ret).toBe(app);
+			});
+
+			test(`start(fn) wraps the function as bufferHandler and serves requests`, async () => {
+				const app = AppServer.start<any>("T", 0, jsonHandler);
+				const port = await ready(app);
+
+				const res = await post(port, "ping");
+				await expect(res.json()).resolves.toEqual({ echo:"ping" });
+			});
+
+			test(`start(handlers) object overload binds and listens`, async () => {
+				const app = AppServer.start<any>("T", 0, { bufferHandler:jsonHandler });
+				await ready(app);
+
+				expect(app.server?.listening).toBe(true);
+			});
+
+		});
+
+	});
+});
