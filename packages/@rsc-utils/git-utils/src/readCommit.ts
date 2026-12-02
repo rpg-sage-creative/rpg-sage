@@ -43,6 +43,8 @@ export async function readCommit(repoPath: string): Promise<CommitData | undefin
 	if (!raw) return undefined;
 
 	const lines = raw.split(splitter);
+	if (lines.length !== keys.length) return undefined;
+
 	return lines.reduce((info, line, lineIndex) => {
 		const key = keys[lineIndex]!;
 		info[key] = key === "aTimestamp" || key === "cTimestamp" ? +line.trim() : line.trim();

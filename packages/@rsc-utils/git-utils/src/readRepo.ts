@@ -10,9 +10,21 @@ type PackageJson = {
 };
 
 async function readPackageJson(repoPath: string): Promise<PackageJson | undefined> {
-	return new Promise<PackageJson | undefined>(resolve =>
-		readFile(join(repoPath, "package.json"), null, (error, buffer) => resolve(error ? undefined : parseJson<PackageJson>(String(buffer))))
-	).catch(() => undefined);
+	return new Promise<PackageJson | undefined>((resolve, reject) => {
+		readFile(
+			join(repoPath, "package.json"),
+			null,
+			(error, buffer) => {
+				try {
+					if (error) return reject(error);
+					const json = parseJson<PackageJson>(String(buffer));
+					resolve({ name:json.name, version:json.version });
+				}catch(ex) {
+					reject(ex);
+				}
+			}
+		);
+	}).catch(() => undefined);
 }
 
 type BuildDate = {
@@ -39,7 +51,7 @@ async function readPackages(rootPath: string, packagesPathParts: string[]): Prom
 	const utilNames = fileNames.filter(dirName => dirName !== ".");
 	for (const utilName of utilNames) {
 		const pkg = await readPackageJson(join(packagesPath, utilName));
-		if (pkg) {
+		if (pkg?.name) {
 			packageMap.set(pkg.name, { name:pkg.name, version:pkg.version });
 		}
 	}
@@ -49,7 +61,7 @@ async function readPackages(rootPath: string, packagesPathParts: string[]): Prom
 }
 
 export type GitRepoData = {
-	package?: PackageJson;
+	package: PackageJson;
 	branch?: string;
 	build?: BuildDate;
 	commit?: CommitData;
@@ -61,8 +73,10 @@ export type GitRepoData = {
 };
 
 export async function readRepo(repoPath: string): Promise<GitRepoData | undefined> {
+	const packageJson = await readPackageJson(repoPath);
+	if (!packageJson?.name) return undefined; // presence is not enough: a manifest without a name has no repo identity
 	return {
-		package: await readPackageJson(repoPath),
+		package: packageJson,
 		branch: await readBranchName(repoPath),
 		build: await readBuildDate(repoPath),
 		commit: await readCommit(repoPath),

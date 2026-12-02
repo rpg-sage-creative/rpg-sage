@@ -6,7 +6,7 @@ export async function readUnstagedChanges(repoPath: string): Promise<string[]> {
 	if (typeof(output) === "string") {
 		return output
 			.split("\n")
-			.map(line => line.split(" ").pop()?.trim().split("\t").pop()?.trim())
+			.map(line => line.split("\t").pop()?.trim())
 			.filter(s => s) as string[];
 	}
 	return [];
