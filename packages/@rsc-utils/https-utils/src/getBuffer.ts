@@ -1,6 +1,6 @@
 import { typeError } from "@rsc-utils/error-utils";
 import { fileExists, readFile } from "@rsc-utils/fs-utils";
-import { stringifyJson } from "@rsc-utils/json-utils";
+import { encodeJson } from "@rsc-utils/json-utils";
 import { Logger } from "@rsc-utils/logger-utils";
 import type { ProgressTracker } from "@rsc-utils/progress-utils";
 import type { Optional } from "@rsc-utils/type-utils";
@@ -110,7 +110,7 @@ export function getBuffer<T = any>(url: string, postData?: T, opts?: GetBufferOp
 	try {
 
 		const protocol = getProtocol(url, opts?.followRedirects as false);
-		const payload = postData ? Buffer.from(stringifyJson(postData), "utf8") : null;
+		const payload = postData ? Buffer.from(encodeJson(postData), "utf8") : null;
 		const options = payload ? {
 			headers: {
 				"Accept-Encoding": "gzip, br",

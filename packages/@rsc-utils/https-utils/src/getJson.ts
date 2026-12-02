@@ -1,4 +1,4 @@
-import { parseJson } from "@rsc-utils/json-utils";
+import { decodeJson } from "@rsc-utils/json-utils";
 import { Logger } from "@rsc-utils/logger-utils";
 import { getText, type GetTextOpts } from "./getText.js";
 
@@ -17,7 +17,7 @@ export function getJson<T = any, U = any>(url: string, postData?: U, opts?: GetJ
 	};
 	return getText(url, postData, options).then(text => {
 		try {
-			return parseJson(text);
+			return decodeJson(text);
 		}catch(ex) {
 			if (text === "Internal Server Error") {
 				throw text;
