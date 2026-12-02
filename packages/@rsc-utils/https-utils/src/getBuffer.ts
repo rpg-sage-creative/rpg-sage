@@ -110,11 +110,11 @@ export function getBuffer<T = any>(url: string, postData?: T, opts?: GetBufferOp
 	try {
 
 		const protocol = getProtocol(url, opts?.followRedirects as false);
-		const payload = postData ? stringifyJson(postData) : null;
+		const payload = postData ? Buffer.from(stringifyJson(postData), "utf8") : null;
 		const options = payload ? {
 			headers: {
 				"Accept-Encoding": "gzip, br",
-				"Content-Length": payload.length,
+				"Content-Length": payload.byteLength,
 				"Content-Type": "application/json",
 				...opts?.headers,
 			},

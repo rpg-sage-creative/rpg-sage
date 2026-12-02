@@ -18,14 +18,6 @@ export function getText(url: string): Promise<string>;
 export function getText<T = any>(url: string, postData: T, opts?: GetTextOpts): Promise<string>;
 
 export function getText<T = any>(url: string, postData?: T, opts?: GetTextOpts): Promise<string> {
-	return new Promise((resolve, reject) => {
-		const { bufferEncoding = "utf8", ...options } = opts ?? {};
-		getBuffer(url, postData, options).then(buffer => {
-			try {
-				resolve(buffer.toString(bufferEncoding));
-			}catch(ex) {
-				reject(ex);
-			}
-		}, reject);
-	});
+	const { bufferEncoding = "utf8", ...options } = opts ?? {};
+	return getBuffer(url, postData, options).then(buffer => buffer.toString(bufferEncoding));
 }

@@ -10,23 +10,20 @@ export function getJson<T = any>(url: string): Promise<T>;
 export function getJson<T = any, U = any>(url: string, postData: U, opts?: GetJsonOpts): Promise<T>;
 
 export function getJson<T = any, U = any>(url: string, postData?: U, opts?: GetJsonOpts): Promise<T> {
-	return new Promise((resolve, reject) => {
-		const options = { ...opts };
-		options.headers = {
-			"Accept": "application/json, */*",
-			...options.headers
-		};
-		getText(url, postData, options).then(text => {
-			try {
-				resolve(parseJson(text));
-			}catch(ex) {
-				if (text === "Internal Server Error") {
-					reject(text);
-				}else {
-					Logger.package("@rsc-utils/io-utils").trace(text?.slice(0, 50) + "...");
-					reject(ex);
-				}
+	const options = { ...opts };
+	options.headers = {
+		"Accept": "application/json, */*",
+		...options.headers
+	};
+	return getText(url, postData, options).then(text => {
+		try {
+			return parseJson(text);
+		}catch(ex) {
+			if (text === "Internal Server Error") {
+				throw text;
 			}
-		}, reject);
+			Logger.package("@rsc-utils/io-utils").trace(text?.slice(0, 50) + "...");
+			throw ex;
+		}
 	});
 }
