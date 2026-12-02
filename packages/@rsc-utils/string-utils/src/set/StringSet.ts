@@ -62,18 +62,9 @@ export class StringSet
 
 		const otherSet = other instanceof StringSet ? other : new StringSet(other);
 
-		if (this.size > otherSet.size) {
-			for (const [key, value] of otherSet.entries()) {
-				if (!this.hasKey(key)) {
-					difference.add(value);
-				}
-			}
-
-		}else {
-			for (const [key, value] of this.entries()) {
-				if (!otherSet.hasKey(key)) {
-					difference.add(value);
-				}
+		for (const [key, value] of this.entries()) {
+			if (!otherSet.hasKey(key)) {
+				difference.add(value);
 			}
 		}
 
@@ -168,11 +159,11 @@ export class StringSet
 
 	/** true if all elements in the other set are also in this set, and false otherwise. */
 	public isSupersetOf(other: SetLike<string>) {
-		if (this.size < other.size) {
+		const otherSet = other instanceof StringSet ? other : new StringSet(other);
+
+		if (this.size < otherSet.size) {
 			return false;
 		}
-
-		const otherSet = other instanceof StringSet ? other : new StringSet(other);
 
 		for (const key of otherSet.keys()) {
 			if (!this.hasKey(key)) {

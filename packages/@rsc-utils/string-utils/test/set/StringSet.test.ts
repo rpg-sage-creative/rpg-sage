@@ -67,9 +67,18 @@ describe("set", () => {
 			expect([...a.difference(b).values()]).toStrictEqual(["beta"]);
 		});
 
-		test(`difference INVERTS when this is strictly larger: {"x","y","z"}.difference({"p"}) returns ["p"], not ["x","y","z"] (quirk)`, () => {
+		test(`difference keeps this's values when this is strictly larger: {"x","y","z"} \\ {"p"} returns ["x","y","z"]`, () => {
 			const big = new StringSet(["x", "y", "z"]), small = new StringSet(["p"]);
-			expect([...big.difference(small).values()]).toStrictEqual(["p"]);
+			expect([...big.difference(small).values()]).toStrictEqual(["x", "y", "z"]);
+		});
+
+		test(`difference is case-insensitive when this is strictly larger: {"Alpha","beta","gamma"} \\ {"ALPHA"}`, () => {
+			const big = new StringSet(["Alpha", "beta", "gamma"]), small = new StringSet(["ALPHA"]);
+			expect([...big.difference(small).values()]).toStrictEqual(["beta", "gamma"]);
+		});
+
+		test(`difference against an empty set returns this whole set with first-seen casing: {"a","B"} \\ {}`, () => {
+			expect([...new StringSet(["a", "B"]).difference(new Set()).values()]).toStrictEqual(["a", "B"]);
 		});
 
 		test(`isSubsetOf works against a plain Set case-insensitively`, () => {
@@ -80,8 +89,8 @@ describe("set", () => {
 			expect(new StringSet(["A", "B"]).isSupersetOf(new StringSet(["a", "b", "A"]))).toBe(true);
 		});
 
-		test(`isSupersetOf trusts the RAW size of a plain Set before deduping it, so {"A","B"}.isSupersetOf(Set{"a","b","A"}) is false (quirk)`, () => {
-			expect(new StringSet(["A", "B"]).isSupersetOf(new Set(["a", "b", "A"]))).toBe(false);
+		test(`isSupersetOf dedupes a plain Set before its size guard, so {"A","B"} ⊇ Set{"a","b","A"}`, () => {
+			expect(new StringSet(["A", "B"]).isSupersetOf(new Set(["a", "b", "A"]))).toBe(true);
 		});
 
 		test(`isDisjointFrom compares case-insensitively both ways`, () => {
