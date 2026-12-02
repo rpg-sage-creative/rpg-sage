@@ -985,7 +985,7 @@ export class PathbuilderCharacter extends CharacterBase<PathbuilderCharacterCore
 			// compare without the spaces
 			if (cleanLoreName.replaceAll(" ", "") === cleanLoreToFind) {
 				// "formalize" the lore name by adding "Lore" after capitalized words
-				const formalLoreName = capitalize(cleanLoreName, " ") + " Lore";
+				const formalLoreName = capitalize(cleanLoreName, { splitOn:" " }) + " Lore";
 				return [formalLoreName, lore[1]] as TPathbuilderCharacterLore;
 			}
 			return out;

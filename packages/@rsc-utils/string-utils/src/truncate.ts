@@ -1,4 +1,4 @@
-import type { Optional } from "@rsc-utils/type-utils";
+import { isNullOrUndefined, type Optional } from "@rsc-utils/type-utils";
 import { ELLIPSIS } from "./consts.js";
 
 /**
@@ -53,13 +53,22 @@ export function truncate<T extends string = string, U extends string = string>(v
 export function truncate<T extends string = string, U extends string = string>(value: Optional<T>, maxLength: number, suffix: U): Optional<T>;
 
 export function truncate(value: Optional<string>, maxLength: number, ellipsis?: true | string): Optional<string> {
-	if (value === null || value === undefined) {
+	// early out for nil or short values
+	if (isNullOrUndefined(value) || value.length <= maxLength) {
 		return value;
 	}
-	if (value.length > maxLength) {
-		const suffix = ellipsis === true ? ELLIPSIS : ellipsis ?? "";
-		const sliced = value.slice(0, maxLength - suffix.length);
-		return sliced + suffix;
+
+	const suffix = ellipsis === true ? ELLIPSIS : ellipsis ?? "";
+
+	// clamp so an oversized suffix yields just the suffix, never a string longer than maxLength
+	let cut = Math.max(0, maxLength - suffix.length);
+
+	// back off when the cut would split an astral character in half
+	const last = value.charCodeAt(cut - 1);
+
+	if (0xD800 <= last && last <= 0xDBFF) {
+		cut--;
 	}
-	return value;
+
+	return value.slice(0, cut) + suffix;
 }

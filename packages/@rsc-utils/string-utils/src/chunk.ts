@@ -1,4 +1,5 @@
-import type { Optional } from "@rsc-utils/type-utils";
+import { type Optional } from "@rsc-utils/type-utils";
+import { isBlank } from "./blank/isBlank.js";
 import { codeBlockSafeSplit } from "./codeBlocks/codeBlockSafeSplit.js";
 
 /** Data representing the current chunk process. */
@@ -22,18 +23,17 @@ type ChunkWordArgs = {
 	data: ChunkData;
 	options?: ChunkOptions;
 	word: string;
-	wordIndex: number
 };
 
 /** Creates a new chunk if adding the word would cause the current chunk to become too long. */
-function chunkWord({ data, options, word, wordIndex }: ChunkWordArgs): void {
+function chunkWord({ data, options, word }: ChunkWordArgs): void {
 	const { spaceCharacter = " " } = options ?? {};
 
 	// Treat undefined as empty string for length and concatenation
 	const currentChunk = data.currentChunk ?? "";
 
-	// We don't want a leading space
-	const space = 0 < wordIndex ? spaceCharacter : "";
+	// Only join with a space when appending to an existing chunk; a new chunk never needs a leading joiner
+	const space = currentChunk ? spaceCharacter : "";
 
 	// Test if the word would put the chunk over the maxChunkLength
 	if (currentChunk.length + space.length + word.length < data.maxChunkLength(data.currentIndex)) {
@@ -42,16 +42,15 @@ function chunkWord({ data, options, word, wordIndex }: ChunkWordArgs): void {
 
 	}else {
 		// We know we are too long, so we push the current chunk and start a new one
-		if (data.currentChunk !== undefined) {
+		if (data.currentChunk) {
 			// Push the current chunk and save the new index
 			data.currentIndex = data.chunks.push(data.currentChunk);
 		}
 		// If we are at index -1, set it to 0 ... otherwise keep our index
 		data.currentIndex = Math.max(data.currentIndex, 0);
 
-
 		// Start the new chunk with the current word
-		data.currentChunk = space + word;
+		data.currentChunk = word;
 	}
 }
 
@@ -74,7 +73,7 @@ function chunkLine({ data, line, options }: ChunkLineArgs): void {
 	const currentChunk = data.currentChunk ?? "";
 
 	// We don't want a leading newLine
-	const newLine = data.currentChunk !== undefined ? newLineCharacter : "";
+	const newLine = data.currentChunk ? newLineCharacter : "";
 
 	// Test if the line would put the chunk over the maxChunkLength
 	const maxChunkLength = data.maxChunkLength(data.currentIndex);
@@ -87,7 +86,7 @@ function chunkLine({ data, line, options }: ChunkLineArgs): void {
 
 	}else {
 		// We know we are too long, so we push the current chunk (if we have one) and start a new one
-		if (data.currentChunk !== undefined) {
+		if (data.currentChunk) {
 			// Push the current chunk and save the new index
 			data.currentIndex = data.chunks.push(data.currentChunk);
 		}
@@ -108,10 +107,12 @@ function chunkLine({ data, line, options }: ChunkLineArgs): void {
 			const words = codeBlockSafeSplit(line, wordSplitter);
 
 			// Iterate the words
-			words.forEach((word, wordIndex) => chunkWord({ data, options, word, wordIndex }));
+			words.forEach(word => chunkWord({ data, options, word }));
 
 			// Include the last, trailing chunk
-			data.currentIndex = data.chunks.push(data.currentChunk);
+			if (data.currentChunk) {
+				data.currentIndex = data.chunks.push(data.currentChunk);
+			}
 
 			// End of line, end of chunk
 			data.currentChunk = "";
@@ -138,30 +139,52 @@ export type ChunkOptions = {
 	/** used to join words; default " " */
 	spaceCharacter?: string;
 
+	/** if true, each chunk is trimmed to remove leading/trailing whitespace */
+	trim?: boolean | "start" | "end";
+
 	/** used to split words; default " " */
 	wordSplitter?: string | RegExp;
 };
 
 /**
- * Splits input into chunks ensuring that no "chunk" is greater than maxChunkLength (if given).
+ * Reusable function for trimming the chunks being returned.
+ */
+function trimChunks(chunks: string[], how?: boolean | "start" | "end"): string[] {
+	if (!how) return chunks;
+	if (how === "start") return chunks.map(line => line.trimStart());
+	if (how === "end") return chunks.map(line => line.trimEnd());
+	return chunks.map(line => line.trim());
+}
+
+/**
+ * Safely splits the given value into lines: convenience for codeBlockSafeSplit(value, "\n").
+ */
+export function chunk(value: Optional<string>): string[];
+
+/**
+ * Splits value into chunks using the given options and passing through codeBlockSafeSplit().
  * Default options: lineSplitter (default "\n"), wordSplitter (default " ")
  */
-export function chunk(input: Optional<string>, options?: ChunkOptions): string[] {
+export function chunk(value: Optional<string>, options: ChunkOptions): string[];
+
+export function chunk(value: Optional<string>, options?: ChunkOptions): string[] {
 	// don't waste any time on an empty/undefined string
-	if (!input?.length) {
+	if (isBlank(value)) {
 		return [];
 	}
 
+	// parse options object
+	const { lineSplitter, maxChunkLength = 0, trim } = options ?? {};
+
 	// do initial split
-	const lines = codeBlockSafeSplit(input, options?.lineSplitter ?? "\n");
+	const lines = codeBlockSafeSplit(value, lineSplitter ?? "\n");
 
 	// get maxChunkLength options
-	const { maxChunkLength = 0 } = options ?? { };
 	const isMaxChunkFn = typeof(maxChunkLength) === "function";
 
 	// If there is no maxChunkLength, return them as is
 	if (!isMaxChunkFn && maxChunkLength <= 0) {
-		return lines;
+		return trimChunks(lines, trim);
 	}
 
 	/** @todo tokenize to ensure we don't break html / markdown / codeBlocks */
@@ -177,9 +200,9 @@ export function chunk(input: Optional<string>, options?: ChunkOptions): string[]
 	lines.forEach((line, lineIndex) => chunkLine({ data, line, lineIndex, options }));
 
 	// If we have a trailing chunk, make sure we include it
-	if (data.currentChunk?.length ?? 0 > 0) {
+	if ((data.currentChunk?.length ?? 0) > 0) {
 		data.currentIndex = data.chunks.push(data.currentChunk!);
 	}
 
-	return data.chunks;
+	return trimChunks(data.chunks, trim);
 }

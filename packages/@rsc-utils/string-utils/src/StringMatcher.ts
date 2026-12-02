@@ -26,10 +26,21 @@ type CleanOptions = {
 	toLowerCase?: boolean;
 };
 
-/** "Named" function for string.toLowerCase() to include with optionFunctions in StringMatcher.clean */
+/** "Named" function for string.toLowerCase() to include with CleanFunctions in StringMatcher.clean */
 function toLowerCase(value: string) {
 	return value.toLowerCase();
 }
+
+/** The functions to call in the correct order when cleaning a value. */
+const CleanFunctions = [
+	removeAccents,
+	normalizeApostrophes,
+	normalizeDashes,
+	normalizeEllipses,
+	normalizeQuotes,
+	cleanWhitespace,
+	toLowerCase
+];
 
 /** A reusable object for comparing a string without the need to repeatedly manipulate the value. */
 export class StringMatcher implements Matcher {
@@ -109,9 +120,18 @@ export class StringMatcher implements Matcher {
 	public matchesAny(
 		...args: MatcherResolvable[] | MatcherResolvable[][]
 	): boolean {
-		return args
-			.flat(1)
-			.some(value => this.matches(value));
+		for (const arg of args) {
+			if (Array.isArray(arg)) {
+				for (const value of arg) {
+					if (this.matches(value)) {
+						return true;
+					}
+				}
+			}else if (this.matches(arg)) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/** Converts the matchValue into a regular expression. */
@@ -203,23 +223,12 @@ export class StringMatcher implements Matcher {
 			return "";
 		}
 
-		// the functions to call in the correct order to call them
-		const optionFunctions = [
-			removeAccents,
-			normalizeApostrophes,
-			normalizeDashes,
-			normalizeEllipses,
-			normalizeQuotes,
-			cleanWhitespace,
-			toLowerCase
-		];
-
 		// If no values are set, all are assumed to be true.
-		const shouldCallAllFunctions = !optionFunctions.some(fn =>
+		const shouldCallAllFunctions = !CleanFunctions.some(fn =>
 			fn.name in options
 		);
 
-		for (const fn of optionFunctions) {
+		for (const fn of CleanFunctions) {
 			// either all functions are called
 			const shouldCallFunction = shouldCallAllFunctions
 				// or this function is explicitly called

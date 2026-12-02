@@ -1,27 +1,79 @@
-import { tagLiterals } from "@rsc-tools/dev-scripts";
 import { describe, expect, test } from "vitest";
 import { isWrapped } from "../../build/index.js";
-import { getTests } from "./data.mjs";
 
 describe("wrap", () => {
 	describe("isWrapped", () => {
 
-		const tests = getTests();
+		test(`isWrapped("(value)", "()") === true`, () => {
+			expect(isWrapped("(value)", "()")).toBe(true);
+		});
 
-		tests.forEach(({ unwrapped, chars, wrapped }) => {
+		test(`isWrapped("[value]", "[]") === true`, () => {
+			expect(isWrapped("[value]", "[]")).toBe(true);
+		});
 
-			test(tagLiterals`isWrapped(${wrapped}, ${chars}) === true`, () => {
-				expect(isWrapped(wrapped, chars)).toBe(true);
-			});
+		test(`multi-char even pair: isWrapped("[[value]]", "[[]]") === true`, () => {
+			expect(isWrapped("[[value]]", "[[]]")).toBe(true);
+		});
 
-			test(tagLiterals`isWrapped(${chars}, ${chars}) === false`, () => {
-				expect(isWrapped(chars, chars)).toBe(false);
-			});
+		test(`triple-nested pair: isWrapped("[[[value]]]", "[[[]]]") === true`, () => {
+			expect(isWrapped("[[[value]]]", "[[[]]]")).toBe(true);
+		});
 
-			test(tagLiterals`isWrapped(${unwrapped}, ${chars}) === false`, () => {
-				expect(isWrapped(unwrapped, chars)).toBe(false);
-			});
+		test(`odd single char: isWrapped("'value'", "'") === true`, () => {
+			expect(isWrapped("'value'", "'")).toBe(true);
+		});
 
+		test(`even double char: isWrapped("'value'", "''") === true`, () => {
+			expect(isWrapped("'value'", "''")).toBe(true);
+		});
+
+		test(`odd triple char: isWrapped("'''value'''", "'''") === true`, () => {
+			expect(isWrapped("'''value'''", "'''")).toBe(true);
+		});
+
+		test(`odd multi-char right side is reversed: isWrapped("'|:value:|'", "'|:") === true`, () => {
+			expect(isWrapped("'|:value:|'", "'|:")).toBe(true);
+		});
+
+		test(`the chars themselves are not wrapped (length must EXCEED left+right, so "()" vs "()" is false)`, () => {
+			expect(isWrapped("()", "()")).toBe(false);
+		});
+
+		test(`unwrapped input is false: isWrapped("value", "()") === false`, () => {
+			expect(isWrapped("value", "()")).toBe(false);
+		});
+
+		test(`multi-char even pair unwrapped is false: isWrapped("value", "[[]]") === false`, () => {
+			expect(isWrapped("value", "[[]]")).toBe(false);
+		});
+
+		test(`triple-nested unwrapped is false: isWrapped("value", "[[[]]]") === false`, () => {
+			expect(isWrapped("value", "[[[]]]")).toBe(false);
+		});
+
+		test(`odd single char unwrapped is false: isWrapped("value", "'") === false`, () => {
+			expect(isWrapped("value", "'")).toBe(false);
+		});
+
+		test(`even double char unwrapped is false: isWrapped("value", "''") === false`, () => {
+			expect(isWrapped("value", "''")).toBe(false);
+		});
+
+		test(`odd triple char unwrapped is false: isWrapped("value", "'''") === false`, () => {
+			expect(isWrapped("value", "'''")).toBe(false);
+		});
+
+		test(`odd multi-char unwrapped is false: isWrapped("value", "'|:") === false`, () => {
+			expect(isWrapped("value", "'|:")).toBe(false);
+		});
+
+		test(`empty chars returns false (guard runs before splitWrapChars, so no throw)`, () => {
+			expect(isWrapped("(v)", "")).toBe(false);
+		});
+
+		test(`null is false`, () => {
+			expect(isWrapped(null, "()")).toBe(false);
 		});
 
 	});

@@ -2,10 +2,10 @@ import { describe, expect, test } from "vitest";
 import { toMarkdown } from "../../build/index.js";
 
 describe("markdown", () => {
+	describe("toMarkdown", () => {
 
-		const tests = [
-			{
-				input:
+		test(`full document sample: headers, blockquote, bold/strong, italics, code, footer, strikethrough, br variants, sup/sub, links, lists (nested ordered in unordered), tab, ascii escapes, ordered lists with start`, () => {
+			const input =
 `
 <h1>Header 1</h1>
 <h2>Header 2</h2>
@@ -34,8 +34,8 @@ line<br readonly/>break 3
 dec: &#9770; hex: &#x262a;
 <ol><li>first</li><li>second</li></ol>
 <ol start="5"><li>first</li><li>second</li></ol>
-`,
-				expected:
+`;
+			const expected =
 `
 
 # Header 1
@@ -85,30 +85,31 @@ dec: ☪ hex: ☪
 
 5. first
 6. second
-`
-			},
-			{
-				input:
+`;
+			expect(toMarkdown(input)).toBe(expected);
+		});
+
+		test(`table sample renders as blockquoted pipe rows with __ underlined header; inner tags are stripped`, () => {
+			const input =
 `
 <table>
 <tr><td>r0 c0</td><td>r0 c1</td></tr>
 <tr><td>r1 c0</td><td>r1 c1</td></tr>
 <tr><td>r2 <b>c0</b></td><td>r2 <broken> c1</td></tr>
 </table>
-`,
-				expected:
+`;
+			const expected =
 `
 > __r0 c0 | r0 c1__
 > r1 c0 | r1 c1
 > r2 c0 | r2  c1
-`
-			}
-		];
-
-		tests.forEach(({ input, expected }, i) => {
-			test(`toMarkdown(): test[${i}]`, () => {
-				expect(toMarkdown(input)).toBe(expected);
-			});
+`;
+			expect(toMarkdown(input)).toBe(expected);
 		});
 
+		test(`empty html is returned as-is (early guard)`, () => {
+			expect(toMarkdown("")).toBe("");
+		});
+
+	});
 });

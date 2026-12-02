@@ -1,22 +1,47 @@
-import { tagLiterals } from "@rsc-tools/dev-scripts";
 import { describe, expect, test } from "vitest";
 import { isBlank } from "../../build/index.js";
 
 describe("blank", () => {
 	describe("isBlank", () => {
 
-		const blankTests = [null, undefined, "", "      ", "\n", "\t", "\n\t", "\n \t"];
-		blankTests.forEach(input => {
-			test(tagLiterals`isBlank(${input}) === true`, () => {
-				expect(isBlank(input)).toBe(true);
-			});
+		test(`null is blank`, () => {
+			expect(isBlank(null)).toBe(true);
 		});
 
-		const nonBlankTests = ["bob", "."];
-		nonBlankTests.forEach(input => {
-			test(tagLiterals`isBlank(${input}) === false`, () => {
-				expect(isBlank(input)).toBe(false);
-			});
+		test(`undefined is blank`, () => {
+			expect(isBlank(undefined)).toBe(true);
+		});
+
+		test(`empty string is blank`, () => {
+			expect(isBlank("")).toBe(true);
+		});
+
+		test(`spaces only is blank`, () => {
+			expect(isBlank("      ")).toBe(true);
+		});
+
+		test(`newline only is blank`, () => {
+			expect(isBlank("\n")).toBe(true);
+		});
+
+		test(`tab only is blank`, () => {
+			expect(isBlank("\t")).toBe(true);
+		});
+
+		test(`mixed whitespace "\\n\\t" is blank`, () => {
+			expect(isBlank("\n\t")).toBe(true);
+		});
+
+		test(`mixed whitespace "\\n \\t" is blank`, () => {
+			expect(isBlank("\n \t")).toBe(true);
+		});
+
+		test(`"bob" is not blank`, () => {
+			expect(isBlank("bob")).toBe(false);
+		});
+
+		test(`"." is not blank`, () => {
+			expect(isBlank(".")).toBe(false);
 		});
 
 	});

@@ -1,5 +1,40 @@
-import type { Optional, OrNull, OrUndefined } from "@rsc-utils/type-utils";
+import { tokenize } from "@rsc-utils/token-string-utils";
+import { isNullOrUndefined, isString, type Optional } from "@rsc-utils/type-utils";
 import { isBlank } from "./blank/isBlank.js";
+
+export type CapitalizeOptions = {
+	/** Overrides what value is used to rejoin a string when splitOn is present. */
+	rejoinWith?: string;
+
+	/**
+	 * If given, the string will be split using the given value and each part will be capitalized.
+	 * RegExp is expected to be a valid regular expression without the "g" or "y" flags.
+	 */
+	splitOn?: string | RegExp;
+
+	/** If true, the rest of the string will be lowercased in addition to the first letter being uppercased. */
+	strict?: boolean;
+};
+
+/** Only uppercases the first letter, including astral code points. */
+const SimpleCapitalize = (value: string) => {
+	const first = value.codePointAt(0);
+	if (first === undefined) {
+		return value;
+	}
+	const firstChar = String.fromCodePoint(first);
+	return firstChar.toUpperCase() + value.slice(firstChar.length);
+};
+
+/** Uppercases the first letter and lowercases the remaining, including astral code points. */
+const StrictCapitalize = (value: string) => {
+	const first = value.codePointAt(0);
+	if (first === undefined) {
+		return value;
+	}
+	const firstChar = String.fromCodePoint(first);
+	return firstChar.toUpperCase() + value.slice(firstChar.length).toLowerCase();
+};
 
 /**
  * Capitalizes the first letter of the given string.
@@ -9,64 +44,36 @@ export function capitalize<T extends string = string>(value: T): Capitalize<T>;
 
 /**
  * Capitalizes the first letter of the given string.
- * If the value is undefined, then undefined is returned instead.
- * @param {Optional<T>} value The string to be capitalized or returned.
+ * Blank strings, null, and undefined are returned instead of being capitalized.
+ * If splitOn is given, each substring will be capitalized and rejoined (using rejoinWith when present).
+ * @param {T} value The string to be capitalized, or the null/undefined value to be returned.
+ * @param {CapitalizeOptions} options Options for how to capitalize the given value.
  */
-export function capitalize<T extends string = string>(value: OrUndefined<T>): OrUndefined<Capitalize<T>>;
+export function capitalize<T extends string | null | undefined = string>(value: T, options?: CapitalizeOptions): T extends string ? Capitalize<T> : T;
 
-/**
- * Capitalizes the first letter of the given string.
- * If the value is null, then null is returned instead.
- * @param {Optional<T>} value The string to be capitalized or returned.
- */
-export function capitalize<T extends string = string>(value: OrNull<T>): OrNull<Capitalize<T>>;
-
-/**
- * Capitalizes the first letter of the given string.
- * If null or undefined are passed, they are returned instead.
- * @param {Optional<T>} value The string to be capitalized or returned.
- */
-export function capitalize<T extends string = string>(value: Optional<T>): Optional<Capitalize<T>>;
-
-/**
- * Capitalizes each substring (based on the given splitter).
- * @param {T} value The string to be capitalized.
- * @param {string | RegExp} splitter The way in which the string will be split.
- */
-export function capitalize<T extends string = string>(value: T, splitter: string | RegExp): string;
-
-/**
- * Capitalizes each substring (based on the given splitter).
- * If null or undefined are passed, they are returned instead.
- * @param {Optional<T>} value The string to be capitalized.
- * @param {string | RegExp} splitter The way in which the string will be split.
- */
-export function capitalize<T extends string = string>(value: Optional<T>, splitter: string | RegExp): Optional<string>;
-
-/**
- * Splits the string (using the splitter) before capitalizing each substring and rejoining then (using the joiner).
- * @param {T} value The string to be capitalized.
- * @param {string | RegExp} splitter The way in which the string will be split.
- * @param {string} joiner The string used to join the substrings back together.
- */
-export function capitalize<T extends string = string>(value: T, splitter: string | RegExp, joiner: string): string;
-
-/**
- * Capitalizes the first letter of the given string.
- * If a splitter is given, each substring will be capitalized.
- * If a joiner is given, it will be used to separate the subsections.
- */
-export function capitalize(value: string, splitter: string | RegExp, joiner: string): string;
-
-export function capitalize(value: Optional<string>, splitter?: string | RegExp, joiner?: string): Optional<string> {
+export function capitalize(value: Optional<string>, options?: CapitalizeOptions): Optional<string> {
+	// leave blank strings untouched
 	if (isBlank(value)) {
 		return value;
 	}
-	if (splitter === null || splitter === undefined) {
-		return value.charAt(0).toUpperCase() + value.slice(1);
+
+	const { rejoinWith, splitOn, strict } = options ?? {};
+
+	// select the method of capitalization
+	const capitalizer = strict ? StrictCapitalize : SimpleCapitalize;
+
+	// if not splitter return capitalized value
+	if (isNullOrUndefined(splitOn)) {
+		return capitalizer(value);
 	}
-	return value
-		.split(splitter)
-		.map(s => capitalize(s))
-		.join(joiner ?? (typeof(splitter) === "string" ? splitter : ""));
+
+	// simple split/join logic using a string
+	if (isString(splitOn)) {
+		return value.split(splitOn).map(capitalizer).join(rejoinWith ?? splitOn);
+	}
+
+	// use tokenizer to safely avoid capture groups
+	return tokenize(value, { splitOn }).map(({ key, token }) =>
+		key === "splitOn" ? rejoinWith ?? token : capitalizer(token)
+	).join("");
 }

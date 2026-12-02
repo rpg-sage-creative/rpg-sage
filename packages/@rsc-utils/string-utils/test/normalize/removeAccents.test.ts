@@ -1,148 +1,100 @@
-import { tagLiterals } from "@rsc-tools/dev-scripts";
 import { describe, expect, test } from "vitest";
 import { removeAccents } from "../../build/index.js";
 
 describe("normalize", () => {
 	describe("removeAccents", () => {
 
-		const tests = [
-			{ input:"a", expected:"a" },
-			{ input:"à", expected:"a" }, // 1
-			{ input:"á", expected:"a" }, // 2
-			{ input:"â", expected:"a" }, // 3
-			{ input:"ä", expected:"a" }, // 4
-			{ input:"ǎ", expected:"a" }, // 5
-			// { input:"æ", expected:"a" }, // 6
-			{ input:"ã", expected:"a" }, // 7
-			{ input:"å", expected:"a" }, // 8
-			{ input:"ā", expected:"a" }, // 9
+		test(`plain letters are untouched: "a" and "b"`, () => {
+			expect(removeAccents("a")).toBe("a");
+			expect(removeAccents("b")).toBe("b");
+		});
 
-			{ input:"b", expected:"b" }, //
+		test(`empty string returns empty string`, () => {
+			expect(removeAccents("")).toBe("");
+		});
 
-			{ input:"c", expected:"c" }, //
-			{ input:"ç", expected:"c" }, // 1
-			{ input:"ć", expected:"c" }, // 2
-			{ input:"č", expected:"c" }, // 3
-			{ input:"ċ", expected:"c" }, // 4
+		test(`a-family: "àáâäǎãåā" all reduce to a`, () => {
+			expect(removeAccents("àáâäǎãåā")).toBe("aaaaaaaa");
+		});
 
-			{ input:"d", expected:"d" }, //
-			{ input:"ď", expected:"d" }, // 1
-			// { input:"ð", expected:"d" }, // 2
+		test(`c-family: "çćčċ" all reduce to c`, () => {
+			expect(removeAccents("çćčċ")).toBe("cccc");
+		});
 
-			{ input:"e", expected:"e" }, //
-			{ input:"è", expected:"e" }, // 1
-			{ input:"é", expected:"e" }, // 2
-			{ input:"ê", expected:"e" }, // 3
-			{ input:"ë", expected:"e" }, // 4
-			{ input:"ě", expected:"e" }, // 5
-			{ input:"ẽ", expected:"e" }, // 6
-			{ input:"ē", expected:"e" }, // 7
-			{ input:"ė", expected:"e" }, // 8
-			{ input:"ę", expected:"e" }, // 9
+		test(`d-family: "ď" reduces to d`, () => {
+			expect(removeAccents("ď")).toBe("d");
+		});
 
-			{ input:"f", expected:"f" },  //
-			{ input:"ﬀ", expected:"ff" }, // \uFB00
+		test(`e-family: "èéêëěẽēėę" all reduce to e`, () => {
+			expect(removeAccents("èéêëěẽēėę")).toBe("eeeeeeeee");
+		});
 
+		test(`the ff-ligature "\\uFB00" expands to "ff" via NFKD`, () => {
+			expect(removeAccents("ﬀ")).toBe("ff");
+		});
 
-			{ input:"g", expected:"g" }, //
-			{ input:"ğ", expected:"g" }, // 1
-			{ input:"ġ", expected:"g" }, // 2
+		test(`g-family: "ğġ" reduce to g`, () => {
+			expect(removeAccents("ğġ")).toBe("gg");
+		});
 
-			{ input:"h", expected:"h" }, //
-			// { input:"ħ", expected:"h" }, //
+		test(`i-family: "ìíîïǐĩīį" all reduce to i`, () => {
+			expect(removeAccents("ìíîïǐĩīį")).toBe("iiiiiiii");
+		});
 
-			{ input:"i", expected:"i" }, //
-			{ input:"ì", expected:"i" }, // 1
-			{ input:"í", expected:"i" }, // 2
-			{ input:"î", expected:"i" }, // 3
-			{ input:"ï", expected:"i" }, // 4
-			{ input:"ǐ", expected:"i" }, // 5
-			{ input:"ĩ", expected:"i" }, // 6
-			{ input:"ī", expected:"i" }, // 7
-			// { input:"ı", expected:"i" }, // 8
-			{ input:"į", expected:"i" }, // 9
+		test(`k-family: "ķ" reduces to k`, () => {
+			expect(removeAccents("ķ")).toBe("k");
+		});
 
-			{ input:"j", expected:"j" }, //
+		test(`l-family: "ļľ" reduce to l`, () => {
+			expect(removeAccents("ļľ")).toBe("ll");
+		});
 
-			{ input:"k", expected:"k" }, //
-			{ input:"ķ", expected:"k" }, // 1
+		test(`n-family: "ñńņň" all reduce to n`, () => {
+			expect(removeAccents("ñńņň")).toBe("nnnn");
+		});
 
-			{ input:"l", expected:"l" }, //
-			// { input:"ł", expected:"l" }, // 1
-			{ input:"ļ", expected:"l" }, // 2
-			{ input:"ľ", expected:"l" }, // 3
+		test(`o-family: "òóôöǒõō" all reduce to o`, () => {
+			expect(removeAccents("òóôöǒõō")).toBe("ooooooo");
+		});
 
-			{ input:"m", expected:"m" }, //
+		test(`r-family: "ř" reduces to r`, () => {
+			expect(removeAccents("ř")).toBe("r");
+		});
 
-			{ input:"n", expected:"n" }, //
-			{ input:"ñ", expected:"n" }, // 1
-			{ input:"ń", expected:"n" }, // 2
-			{ input:"ņ", expected:"n" }, // 3
-			{ input:"ň", expected:"n" }, // 4
+		test(`s-family: "şșśš" all reduce to s`, () => {
+			expect(removeAccents("şșśš")).toBe("ssss");
+		});
 
-			{ input:"o", expected:"o" }, //
-			{ input:"ò", expected:"o" }, // 1
-			{ input:"ó", expected:"o" }, // 2
-			{ input:"ô", expected:"o" }, // 3
-			{ input:"ö", expected:"o" }, // 4
-			{ input:"ǒ", expected:"o" }, // 5
-			// { input:"œ", expected:"o" }, // 6
-			// { input:"ø", expected:"o" }, // 7
-			{ input:"õ", expected:"o" }, // 8
-			{ input:"ō", expected:"o" }, // 9
+		test(`t-family: "țť" reduce to t`, () => {
+			expect(removeAccents("țť")).toBe("tt");
+		});
 
-			{ input:"p", expected:"p" }, //
+		test(`u-family: "ùúûüǔũūűů" all reduce to u`, () => {
+			expect(removeAccents("ùúûüǔũūűů")).toBe("uuuuuuuuu");
+		});
 
-			{ input:"q", expected:"q" }, //
+		test(`w-family: "ŵ" reduces to w`, () => {
+			expect(removeAccents("ŵ")).toBe("w");
+		});
 
-			{ input:"r", expected:"r" }, //
-			{ input:"ř", expected:"r" }, // 1
+		test(`y-family: "ýŷÿ" all reduce to y`, () => {
+			expect(removeAccents("ýŷÿ")).toBe("yyy");
+		});
 
-			{ input:"s", expected:"s" }, //
-			// { input:"ß", expected:"s" }, // 1
-			{ input:"ş", expected:"s" }, // 2
-			{ input:"ș", expected:"s" }, // 3
-			{ input:"ś", expected:"s" }, // 4
-			{ input:"š", expected:"s" }, // 5
+		test(`z-family: "źžż" all reduce to z`, () => {
+			expect(removeAccents("źžż")).toBe("zzz");
+		});
 
-			{ input:"t", expected:"t" }, //
-			{ input:"ț", expected:"t" }, // 1
-			{ input:"ť", expected:"t" }, // 2
-			// { input:"þ", expected:"t" }, // 3
-
-			{ input:"u", expected:"u" }, //
-			{ input:"ù", expected:"u" }, // 1
-			{ input:"ú", expected:"u" }, // 2
-			{ input:"û", expected:"u" }, // 3
-			{ input:"ü", expected:"u" }, // 4
-			{ input:"ǔ", expected:"u" }, // 5
-			{ input:"ũ", expected:"u" }, // 6
-			{ input:"ū", expected:"u" }, // 7
-			{ input:"ű", expected:"u" }, // 8
-			{ input:"ů", expected:"u" }, // 9
-
-			{ input:"v", expected:"v" }, //
-
-			{ input:"w", expected:"w" }, //
-			{ input:"ŵ", expected:"w" }, // 1
-
-			{ input:"x", expected:"x" }, //
-
-			{ input:"y", expected:"y" }, //
-			{ input:"ý", expected:"y" }, // 1
-			{ input:"ŷ", expected:"y" }, // 2
-			{ input:"ÿ", expected:"y" }, // 3
-
-			{ input:"z", expected:"z" }, //
-			{ input:"ź", expected:"z" }, // 1
-			{ input:"ž", expected:"z" }, // 2
-			{ input:"ż", expected:"z" }, // 3
-		];
-
-		tests.forEach(({ input, expected }) => {
-			test(tagLiterals`removeAccents(${input}) === ${expected}`, () => {
-				expect(removeAccents(input)).toBe(expected);
-			});
+		test(`letters with no NFKD accent decomposition are returned as-is (quirk)`, () => {
+			expect(removeAccents("æ")).toBe("æ"); // ae ligature kept
+			expect(removeAccents("ð")).toBe("ð"); // eth kept
+			expect(removeAccents("ħ")).toBe("ħ"); // h-bar kept
+			expect(removeAccents("ı")).toBe("ı"); // dotless i kept
+			expect(removeAccents("ł")).toBe("ł"); // l-stroke kept
+			expect(removeAccents("œ")).toBe("œ"); // oe ligature kept
+			expect(removeAccents("ø")).toBe("ø"); // o-slash kept
+			expect(removeAccents("ß")).toBe("ß"); // sharp s kept
+			expect(removeAccents("þ")).toBe("þ"); // thorn kept
 		});
 
 	});
