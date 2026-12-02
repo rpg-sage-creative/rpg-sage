@@ -16,6 +16,10 @@ export type AppServerEndpoint = {
 
 const _endpoints: Record<string, Partial<AppServerEndpoint>> = { };
 
+/**
+ * Uses getFromProcessSafely to build an endpoint from multiple keys.
+ * Cached on first access and immutable until application restart.
+ */
 export function getEndpoint(server: string): Partial<AppServerEndpoint> {
 	if (!_endpoints[server]) {
 		const booleanValidator = (value: Optional<ValidatorArg>): value is boolean | `${boolean}` => {

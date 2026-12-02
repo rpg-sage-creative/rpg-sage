@@ -7,20 +7,6 @@ import type { ValidatorArg } from "./types.js";
 
 const pathMap = new Map<string, string>();
 
-/**
- * Helper function for flattening path args.
- * The given args array is shifted once and a value is returned:
- *   - a "string" is returned as is
- *   - an Array is returned using join()
- *   - all other values are returned as undefined
- */
-function shiftPath(args: unknown[]): string | undefined {
-	const arg = args.shift();
-	if (typeof(arg) === "string") return arg;
-	if (Array.isArray(arg)) return join(...arg);
-	return undefined;
-}
-
 function _getDataRoot(): string {
 	// get cached dataroot
 	let dataRoot = pathMap.get("");
@@ -65,18 +51,20 @@ function _getDataPath(dataPath: string): string {
 	return dataDir;
 }
 
-function _getChildPath(_dataPath: string, childPath: string): string {
+function _getChildPath(dataPath: string, childPath: string): string {
+	const cacheKey = join(dataPath, childPath);
+
 	// get cached childDir
-	let childDir = pathMap.get(childPath);
+	let childDir = pathMap.get(cacheKey);
 
 	if (!childDir) {
 		// initialize it if we don't have it
 
 		// join to dataRoot
-		childDir = join(_getDataPath(_dataPath), childPath);
+		childDir = join(_getDataPath(dataPath), childPath);
 
 		// save to map
-		pathMap.set(childPath, childDir);
+		pathMap.set(cacheKey, childDir);
 	}
 
 	return childDir;
@@ -88,36 +76,34 @@ function _getChildPath(_dataPath: string, childPath: string): string {
  * If dataPath is given the returned path will be join(dataRoot, dataPath).
  * If dataPath is given and doesn't exist, then dataPath will be created.
  * If childPath is given, the returned path will be join(dataRoot, dataPath, childPath).
+ * Joined paths are cached on first access (changeable by application restart).
  */
-export function getDataRoot(dataPath?: string | string[], childPath?: string | string[]): string;
-
-/**
- * @deprecated
- * Uses getFromProcess to get "dataRoot".
- * If "dataRoot" not found or the path is invalid, an error is thrown.
- * If dataPath is given the returned path will be join(dataRoot, dataPath).
- * If dataPath doesn't exist and ensurePathExists is true, then dataPath will be created.
- */
-export function getDataRoot(dataPath: string, ensurePathExists: boolean): string;
-
-export function getDataRoot(...args: unknown[]): string {
-	const dataPath = shiftPath(args);
-	if (!dataPath) {
+export function getDataRoot(dataPath?: string | string[], childPath?: string | string[]): string {
+	const _dataPath = Array.isArray(dataPath) ? join(...dataPath) : dataPath;
+	if (!_dataPath) {
 		return _getDataRoot();
 	}
 
-	const childPath = shiftPath(args);
-	if (!childPath) {
-		return _getDataPath(dataPath);
+	const _childPath = Array.isArray(childPath) ? join(...childPath) : childPath;
+	if (!_childPath) {
+		return _getDataPath(_dataPath);
 	}
 
-	return _getChildPath(dataPath, childPath);
+	return _getChildPath(_dataPath, _childPath);
 }
 
+/**
+ * @internal
+ * Allows setting the dataRoot when different than the default (such as testing).
+ * Clears previously cached paths.
+ * @param {string} dataPath must be an existing path
+ * @returns {string} either the given valid dataPath or the previous dataRoot (likely from getFromProcess; possibly throwing if dataRoot cannot be found)
+ */
 export function setDataRoot(dataPath: string): string {
 	const dirValidator = (value: Optional<ValidatorArg>): value is string => typeof(value) === "string" ? existsSync(value) : false;
 	if (dirValidator(dataPath)) {
 trace("dirValidator(dataPath) == "+dirValidator(dataPath))
+		pathMap.clear();
 		pathMap.set("", dataPath);
 	}
 

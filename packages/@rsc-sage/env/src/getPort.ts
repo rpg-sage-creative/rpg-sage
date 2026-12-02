@@ -4,7 +4,11 @@ import type { ValidatorArg } from "./types.js";
 
 const _ports: Record<string, number | null> = { };
 
-/** Gets the port for the server by looking for key: `${server.toLowerCase()}Port` */
+/**
+ * Uses getFromProcessSafely (ignoreMissing) or getFromProcess (!ignoreMissing) to get the port for the given key.
+ * Gets the port for the server by looking for key: `${server.toLowerCase()}Port`.
+ * Cached on first access and immutable until application restart.
+ */
 export function getPort(server: string): number;
 export function getPort(server: string, ignoreMissing: boolean): number | undefined;
 export function getPort(server: string, ignoreMissing?: boolean): number | undefined {

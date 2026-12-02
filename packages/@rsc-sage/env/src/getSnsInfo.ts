@@ -11,6 +11,7 @@ let _snsClientConfig: InvalidSnsClientConfig | ValidSnsClientConfig;
  * All four keys must be present in the env.json file.
  * Region is limited to: "us-west-1", "us-west-2", "us-east-1", "us-east-2".
  * Intended for use with @aws-sdk/client-sns
+ * Cached on first access and immutable until application restart.
  */
 export function getSnsClientConfig(): SnsClientConfig | undefined {
 	if (!_snsClientConfig) {

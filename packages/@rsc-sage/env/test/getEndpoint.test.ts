@@ -1,0 +1,67 @@
+import { afterEach, describe, expect, test } from "vitest";
+import { getEndpoint } from "../build/index.js";
+
+const injectedKeys = new Set<string>();
+
+function injectArg(key: string, value: string): void {
+	process.argv = process.argv.filter(arg => !arg.startsWith(`${key}=`));
+	process.argv.push(`${key}=${value}`);
+	injectedKeys.add(key);
+}
+
+afterEach(() => {
+	process.argv = process.argv.filter(arg => ![...injectedKeys].some(key => arg.startsWith(`${key}=`)));
+	injectedKeys.clear();
+});
+
+describe("getEndpoint", () => {
+
+	test(`getEndpoint("nothing") === { secure:undefined, hostname:undefined, port:undefined, region:undefined, valid:false } when no keys resolve`, () => {
+		expect(getEndpoint("nothing")).toStrictEqual({ secure:undefined, hostname:undefined, port:undefined, region:undefined, valid:false });
+	});
+
+	test(`getEndpoint("map") resolves a full localhost endpoint from \`mapSecure="true"\`, \`mapHostname="localhost"\`, \`mapPort="8080"\``, () => {
+		injectArg("mapSecure", "true");
+		injectArg("mapHostname", "localhost");
+		injectArg("mapPort", "8080");
+		expect(getEndpoint("map")).toStrictEqual({ secure:true, hostname:"localhost", port:8080, region:undefined, valid:true });
+	});
+
+	test(`getEndpoint("api") with only \`apiHostname="localhost"\` yields valid:false because port is missing`, () => {
+		injectArg("apiHostname", "localhost");
+		expect(getEndpoint("api")).toStrictEqual({ secure:undefined, hostname:"localhost", port:undefined, region:undefined, valid:false });
+	});
+
+	test(`getEndpoint("svc") resolves \`svcRegion="us-west-2"\` into the endpoint even when hostname/port are absent`, () => {
+		injectArg("svcRegion", "us-west-2");
+		expect(getEndpoint("svc")).toStrictEqual({ secure:undefined, hostname:undefined, port:undefined, region:"us-west-2", valid:false });
+	});
+
+	test(`DESIGN: the endpoint is cached on first use and immutable — a later \`svcHostname="localhost"\` pair cannot change the already-resolved svc endpoint; changing it means restarting with new config`, () => {
+		injectArg("svcRegion", "us-west-2");
+		const first = getEndpoint("svc");
+		injectArg("svcHostname", "localhost");
+		expect(getEndpoint("svc")).toBe(first);
+	});
+
+	test(`getEndpoint("host") accepts a dotted-IP hostname \`hostHostname="127.0.0.1"\``, () => {
+		injectArg("hostHostname", "127.0.0.1");
+		expect(getEndpoint("host")).toStrictEqual({ secure:undefined, hostname:"127.0.0.1", port:undefined, region:undefined, valid:false });
+	});
+
+	test(`QUIRK: a non-matching hostname is rejected by the validator — \`badHostname="example.com"\` yields hostname:undefined`, () => {
+		injectArg("badHostname", "example.com");
+		expect(getEndpoint("bad")).toStrictEqual({ secure:undefined, hostname:undefined, port:undefined, region:undefined, valid:false });
+	});
+
+	test(`QUIRK: getEndpoint lowercases the server for env-key lookup but caches under the original case — getEndpoint("Bot") and getEndpoint("bot") are separate cache entries`, () => {
+		injectArg("botHostname", "localhost");
+		injectArg("botPort", "3010");
+		const upper = getEndpoint("Bot");
+		const lower = getEndpoint("bot");
+		expect(upper).not.toBe(lower);
+		expect(upper.hostname).toBe("localhost");
+		expect(lower.port).toBe(3010);
+	});
+
+});

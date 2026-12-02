@@ -78,6 +78,7 @@ let _getFromEnvJson: boolean | undefined;
  * Attempts to get the environment variable by checking process and then args.
  * Each key is checked and then tested, in order, until a valid value is found.
  * If all values are checked an none pass the test, undefined is returned.
+ * Environment .json file cached on first use, which only happens if process.argv includes --getFromEnvJson flag.
  * @param test the test to use when checking validity of the values
  * @param keys the keys to check, in order
  * @returns

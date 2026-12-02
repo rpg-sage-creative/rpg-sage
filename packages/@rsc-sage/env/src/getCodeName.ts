@@ -4,7 +4,11 @@ import type { CodeName, ValidatorArg } from "./types.js";
 
 let _codeName: CodeName;
 
-/** Returns the codeName. */
+/**
+ * Uses getFromProcess to get a CodeName from either "codeName" or NODE_ENV.
+ * Cached on first access and immutable until application restart.
+ * Throws if not found.
+ */
 export function getCodeName(): CodeName {
 	if (!_codeName) {
 		const codeNameValidator = (value: Optional<ValidatorArg>): value is CodeName => {

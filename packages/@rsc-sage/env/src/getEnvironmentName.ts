@@ -6,6 +6,7 @@ let _environmentName: EnvironmentName;
 
 /**
  * Derives the environment name from the code name.
+ * Cached on first access and immutable until application restart.
  */
 export function getEnvironmentName(): EnvironmentName {
 	if (!_environmentName) {
