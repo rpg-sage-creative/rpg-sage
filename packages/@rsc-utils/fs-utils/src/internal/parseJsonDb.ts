@@ -1,5 +1,5 @@
 import type { Optional } from "@rsc-utils/type-utils";
-import { parseJson } from "@rsc-utils/json-utils";
+import { decodeJson } from "@rsc-utils/json-utils";
 import { Logger } from "@rsc-utils/logger-utils";
 /**
  * @internal
@@ -12,9 +12,9 @@ export function parseJsonDb<T>(raw: Optional<string>): T[] {
 		const trimmed = line.trim();
 		if (trimmed.length > 0) {
 			try {
-				objects.push(parseJson(trimmed));
+				objects.push(decodeJson(trimmed));
 			}catch(ex) {
-				Logger.package("@rsc-utils/io-utils").error({ index, ex });
+				Logger.package("@rsc-utils/fs-utils").error({ index, ex });
 			}
 		}
 	});

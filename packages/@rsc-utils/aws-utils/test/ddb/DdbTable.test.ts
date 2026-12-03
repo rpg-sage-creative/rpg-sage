@@ -1,9 +1,9 @@
 import { tagLiterals } from "@rsc-tools/dev-scripts";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
-import { DdbRepo } from "../../build/index.js";
+import { DdbRepo, DdbTable, type RepoId } from "../../build/index.js";
 import { getJsonObjects } from "./data.js";
 
-async function pause(ms) { return new Promise(res => setTimeout(res, ms)); }
+async function pause(ms: number) { return new Promise(res => setTimeout(res, ms)); }
 
 /*
 
@@ -12,34 +12,43 @@ async function pause(ms) { return new Promise(res => setTimeout(res, ms)); }
 */
 
 
-/** @type {DdbRepo | undefined} */
-let _ddbRepo;
+let _ddbRepo: DdbRepo | undefined;
 
-/** @type {Promise<DdbRepo>} */
-let _ddbRepoPromise;
+let _ddbRepoPromise: Promise<DdbRepo> | undefined;
+
+// the container may still be starting when vitest connects — wait for it, but fail loudly instead of hanging forever
+const ConnectionAttempts = 40;
 
 async function initDdbRepo() {
 	if (_ddbRepo) return _ddbRepo;
 	if (_ddbRepoPromise) return _ddbRepoPromise;
-	return _ddbRepoPromise = new Promise(async resolve => {
-		_ddbRepo = new DdbRepo(DdbRepo.DdbClientConfig);
+	return _ddbRepoPromise = (async () => {
+		const ddbRepo = new DdbRepo(DdbRepo.DdbClientConfig);
 
-		let connected;
-		do {
+		for (let attempt = 0; attempt < ConnectionAttempts; attempt++) {
 			// pause a split second
 			await pause(250);
 			// try to list tables
-			connected = await _ddbRepo.testConnection();
-		}while (!connected);
+			if (await ddbRepo.testConnection()) {
+				_ddbRepo = ddbRepo;
+				return ddbRepo;
+			}
+		}
 
-		resolve(_ddbRepo);
-	});
+		throw new Error(`DynamoDB Local never answered ListTables at ${DdbRepo.DdbClientConfig.endpoint} — start the ddb container`);
+	})();
 }
 
-async function initDdbTable(objectType) {
+async function initDdbTable(objectType: string) {
 	const ddbRepo = await initDdbRepo();
 	return ddbRepo.for(objectType);
 }
+
+// TYPING GAP: the no-arg overloads of ensure/drop are @internal, so stripInternal drops them from
+// the emitted .d.ts — only the `returnOutput: true` form remains typed. The runtime still accepts
+// both forms; tests cast to reach the boolean form.
+const ensure = (ddbTable: DdbTable) => (ddbTable.ensure as unknown as () => Promise<boolean>)();
+const drop = (ddbTable: DdbTable) => (ddbTable.drop as unknown as () => Promise<boolean>)();
 
 /** @type {number | undefined} */
 let timeout = undefined; // default
@@ -50,6 +59,21 @@ beforeAll(initDdbRepo);
 
 describe("aws", () => {
 	describe("ddb", () => {
+
+		describe("DdbTable // constructor (pure, no network)", () => {
+
+			test(`tableName comes from the repo's default tableNameParser`, () => {
+				const ddbRepo = new DdbRepo(DdbRepo.DdbClientConfig);
+				expect(new DdbTable(ddbRepo, "Character").tableName).toBe("characters");
+			});
+
+			test(`a custom tableNameParser option drives tableName`, () => {
+				const ddbRepo = new DdbRepo(DdbRepo.DdbClientConfig, { tableNameParser:objectType => objectType.toUpperCase() });
+				expect(new DdbTable(ddbRepo, "Character").tableName).toBe("CHARACTER");
+			});
+
+		});
+
 		describe("DdbTable // Single Item Commands", () => {
 
 			//#region variables
@@ -62,7 +86,7 @@ describe("aws", () => {
 
 			test(`ddbTable.ensure()`, async () => {
 				const ddbTable = await getDdbTable();
-				expect(await ddbTable.ensure()).toBe(true);
+				expect(await ensure(ddbTable)).toBe(true);
 			}, timeout);
 
 			test(`ddbTable.save(item): [new] (${jsonObjects.length} items`, async() => {
@@ -111,7 +135,7 @@ describe("aws", () => {
 
 			test(`ddbTable.drop()`, async () => {
 				const ddbTable = await getDdbTable();
-				expect(await ddbTable.drop()).toBe(true);
+				expect(await drop(ddbTable)).toBe(true);
 			}, timeout);
 
 		});
@@ -122,7 +146,7 @@ describe("aws", () => {
 
 			const objectType = "Message";
 			const jsonObjects = getJsonObjects(objectType);
-			const ids = jsonObjects.map(({ id }) => id);
+			const ids: RepoId[] = jsonObjects.map(({ id }) => id);
 			const getDdbTable = () => initDdbTable(objectType);
 
 			const expectedGetNoneResults = jsonObjects.map(() => undefined);
@@ -151,7 +175,7 @@ describe("aws", () => {
 
 			test(`ddbTable.ensure()`, async () => {
 				const ddbTable = await getDdbTable();
-				expect(await ddbTable.ensure()).toBe(true);
+				expect(await ensure(ddbTable)).toBe(true);
 			}, timeout);
 
 			test(tagLiterals`ddbTable.save(...) --> ${expectedSaveAllResults}`, async () => {
@@ -191,7 +215,7 @@ describe("aws", () => {
 
 			test(`ddbTable.drop()`, async () => {
 				const ddbTable = await getDdbTable();
-				expect(await ddbTable.drop()).toBe(true);
+				expect(await drop(ddbTable)).toBe(true);
 			}, timeout);
 
 		});

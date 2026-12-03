@@ -1,17 +1,17 @@
-import { parseJson } from "@rsc-utils/json-utils";
+import { decodeJson } from "@rsc-utils/json-utils";
 import { readText } from "./readText.js";
 
 /**
- * Convenience for: readTextFile(path).then(json => parse(json));
+ * Convenience for: readText(path).then(decodeJson);
  * An error while parsing will be rejected.
- * Rejections from readTextFile and readFile are bubbled.
+ * Rejections from readText and readFile are bubbled.
  */
-export function readJsonFile<T>(path: string): Promise<T | null> {
+export function readJson<T>(path: string): Promise<T | null> {
 	return new Promise((resolve, reject) => {
 		readText(path).then(json => {
 			let object: T | null | undefined;
 			try {
-				object = parseJson(json);
+				object = decodeJson(json);
 			}catch(ex) {
 				reject(ex);
 			}
@@ -24,3 +24,6 @@ export function readJsonFile<T>(path: string): Promise<T | null> {
 		}, reject);
 	});
 }
+
+/** @deprecated use {@link readJson} */
+export const readJsonFile = readJson;

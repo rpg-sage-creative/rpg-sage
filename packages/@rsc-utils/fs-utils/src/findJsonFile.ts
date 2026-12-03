@@ -1,6 +1,6 @@
 import { isDefined, type Awaitable } from "@rsc-utils/type-utils";
 import { filterFiles } from "./filterFiles.js";
-import { readJsonFile } from "./readJsonFile.js";
+import { readJson } from "./readJson.js";
 
 type ContentFilterFn<T> = (json: T) => Awaitable<boolean>;
 type DirFilterFn = (dirName: string, dirPath: string) => Awaitable<boolean>;
@@ -33,7 +33,7 @@ export async function findJsonFile<T>(path: string, options: Options<T>): Promis
 		: isDefined;
 
 	for (const file of files) {
-		const json = await readJsonFile<T>(file);
+		const json = await readJson<T>(file);
 		// contentFilter uses isDefined internally so we can safely cast as T
 		if (await contentFilter(json as T)) {
 			return json as T;

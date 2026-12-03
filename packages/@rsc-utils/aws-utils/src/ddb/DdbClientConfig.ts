@@ -12,7 +12,16 @@ export type DdbClientConfig = {
 	secretAccessKey: string;
 };
 
+export const LocalContainerDdbClientConfig: DdbClientConfig = {
+	accessKeyId: "ACCESSKEYID",
+	endpoint: "http://localhost:8000" as VALID_URL,
+	region: "local" as AwsRegion,
+	secretAccessKey: "SECRETACCESSKEY",
+};
+Object.freeze(LocalContainerDdbClientConfig);
+
 export function isDdbClientConfig(config: unknown): config is DdbClientConfig {
+	if (config === LocalContainerDdbClientConfig) return true;
 	return typeof(config) === "object" && config !== null
 		&& "accessKeyId" in config && typeof(config.accessKeyId) === "string"
 		&& "endpoint" in config && isUrl(config.endpoint)

@@ -27,14 +27,6 @@ type FileOptions = {
 
 type Options = DirOptions & FileOptions;
 
-function createOptions(input: string | FileFilterFn | Options, recursive?: boolean): Options {
-	switch(typeof(input)) {
-		case "string": return { fileExt:input, recursive };
-		case "function": return { fileFilter:input, recursive };
-		default: return input;
-	}
-}
-
 /** Combines given fileExt and fileFilter or simply returns createExtFilter("json") */
 function createFileFilter(options: Options): FileFilterFn {
 	if (options) {
@@ -50,33 +42,16 @@ function createFileFilter(options: Options): FileFilterFn {
 			return fileFilter;
 		}
 	}
-	throw Error("filterFiles must ge given a fileExt or fileFilter");
+	throw Error("filterFiles must be given a fileExt or fileFilter");
 }
-
-/**
- * @deprecated use filterFiles(path: string, options: Options)
- * Lists all the file paths that exist in the given path (optionally recursively) and *pass* the filter given.
- * @returns Array of file paths (not just file names).
- */
-export async function filterFiles(path: string, filter: FileFilterFn, recursive?: boolean): Promise<string[]>;
-
-/**
- * @deprecated use filterFiles(path: string, options: Options)
- * Lists all the file paths that exist in the given path (optionally recursively) with the given extension.
- * @returns Array of file paths (not just file names).
- */
-export async function filterFiles(path: string, ext: string, recursive?: boolean): Promise<string[]>;
 
 /**
  * Lists all the file paths that exist in the given path (optionally recursively) with that match the given extension and/or filter.
  * @returns Array of file paths (not just file names).
  */
-export async function filterFiles(path: string, options: Options): Promise<string[]>;
-
-export async function filterFiles(path: string, extOrFilterOrOpts: string | FileFilterFn | Options, _recursive?: boolean): Promise<string[]> {
+export async function filterFiles(path: string, options: Options): Promise<string[]> {
 	const output: string[] = [];
 
-	const options = createOptions(extOrFilterOrOpts, _recursive);
 	const filter = createFileFilter(options);
 
 	const files = await listFiles(path).catch(() => []);

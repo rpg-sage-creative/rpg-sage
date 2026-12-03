@@ -1,22 +1,29 @@
-import { describe, expect, test } from "vitest";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
+import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { fileExists } from "../build/index.js";
-import { getTestRoot } from "./getTestRoot.js";
 
 describe("fs", () => {
 	describe("fileExists", () => {
 
-		const dir = getTestRoot("files");
-		const file = getTestRoot("fileExists.test.ts");
-		const invalid = getTestRoot("NOT_VALID.js");
+		let scratch: string;
+		beforeAll(() => {
+			scratch = mkdtempSync(join(tmpdir(), "fs-fileExists-"));
+			writeFileSync(join(scratch, "file.txt"), "x");
+		});
+		afterAll(() => rmSync(scratch, { force:true, recursive:true }));
 
-		test(`${dir} exists`, async () => {
-			expect(await fileExists(dir)).toBe(true);
+		test(`fileExists resolves true for a directory`, async () => {
+			expect(await fileExists(scratch)).toBe(true);
 		});
-		test(`${file} exists`, async () => {
-			expect(await fileExists(file)).toBe(true);
+
+		test(`fileExists resolves true for a file`, async () => {
+			expect(await fileExists(join(scratch, "file.txt"))).toBe(true);
 		});
-		test(`${invalid} exists`, async () => {
-			expect(await fileExists(invalid)).toBe(false);
+
+		test(`fileExists resolves false for a missing path`, async () => {
+			expect(await fileExists(join(scratch, "NOT_VALID.js"))).toBe(false);
 		});
 
 	});

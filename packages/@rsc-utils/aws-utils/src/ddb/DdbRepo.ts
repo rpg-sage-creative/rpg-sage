@@ -1,7 +1,5 @@
 import { CreateTableCommand, DeleteTableCommand, DynamoDB, ListTablesCommand, UpdateTimeToLiveCommand, type CreateTableCommandInput, type CreateTableCommandOutput, type DeleteTableCommandOutput, type ScanCommandInput, type ScanCommandOutput, type UpdateTimeToLiveCommandInput, type UpdateTimeToLiveCommandOutput } from "@aws-sdk/client-dynamodb";
-import type { VALID_URL } from "@rsc-utils/url-utils";
-import type { AwsRegion } from "../AwsRegion.js";
-import type { DdbClientConfig } from "./DdbClientConfig.js";
+import { LocalContainerDdbClientConfig, type DdbClientConfig } from "./DdbClientConfig.js";
 import { DdbTable } from "./DdbTable.js";
 import { deserializeObject } from "./internal/deserialize.js";
 import { processInBatches } from "./internal/processInBatches.js";
@@ -252,12 +250,7 @@ export class DdbRepo<
 	public static readonly BatchPutMaxItemCount = 25;
 
 	/** Default config to be used by DdbRepo. */
-	public static DdbClientConfig: DdbClientConfig = {
-		accessKeyId: "ACCESSKEYID",
-		endpoint: "http://localhost:8000" as VALID_URL,
-		region: "local" as AwsRegion,
-		secretAccessKey: "SECRETACCESSKEY",
-	};
+	public static DdbClientConfig = LocalContainerDdbClientConfig;
 
 	public static readonly MaxItemByteSize = 400 * 1024;
 

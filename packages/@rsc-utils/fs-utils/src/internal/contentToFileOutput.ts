@@ -1,4 +1,4 @@
-import { stringifyJson } from "@rsc-utils/json-utils";
+import { encodeJson, prettifyJson } from "@rsc-utils/json-utils";
 
 /**
  * @internal
@@ -14,12 +14,5 @@ export function contentToFileOutput<T>(content: T, formatted?: boolean): string 
 		return content;
 	}
 
-	let space: "\t" | undefined;
-	let maxLineLength: number | undefined;
-	if (formatted) {
-		space = "\t";
-		maxLineLength = 250;
-	}
-
-	return stringifyJson(content, null, space, maxLineLength);
+	return formatted ? prettifyJson(content, 250) : encodeJson(content);
 }
