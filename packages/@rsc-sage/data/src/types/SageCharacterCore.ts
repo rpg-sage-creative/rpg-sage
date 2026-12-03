@@ -1,11 +1,11 @@
 import { formatDataFilePath } from "@rsc-sage/env";
 import { isHexColorString, type HexColorString } from "@rsc-utils/color-utils";
-import { fileExistsSync } from "@rsc-utils/fs-utils";
 import { isNonNilSnowflake, isValidId, type Snowflake } from "@rsc-utils/id-utils";
-import { isUrl } from "@rsc-utils/url-utils";
 import { Logger, warnReturnUndefined } from "@rsc-utils/logger-utils";
 import { isBlank, isNotBlank } from "@rsc-utils/string-utils";
 import type { Optional } from "@rsc-utils/type-utils";
+import { isUrl } from "@rsc-utils/url-utils";
+import { existsSync } from "node:fs";
 import { assertArray, assertSageCore, assertSimpleObject, assertString, deleteInvalidHexColorString, deleteInvalidString, deleteInvalidUrl, ensureArray, ensureIds, isAutoChannelData, isMacroBase, optional, renameProperty, tagFailure, type EnsureContext, } from "../validation/index.js";
 import { assertDeckCore, ensureDeckCore, type DeckCore } from "./DeckCore.js";
 import { assertSageMessageReferenceCore, ensureSageMessageReferenceCore, type SageMessageReferenceCore, type SageMessageReferenceCoreOld } from "./SageMessageReferenceCore.js";
@@ -136,7 +136,7 @@ function importFileExists(which: "e20" | "heph" | "pb2e", id: Optional<string>):
 
 	const filePath = formatDataFilePath(["sage", which], id);
 
-	if (!fileExistsSync(filePath)) {
+	if (!existsSync(filePath)) {
 		Logger.package("@rsc-sage/data").warn(`Missing ${which} file: ${filePath}`);
 		return false;
 	}
