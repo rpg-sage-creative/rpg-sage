@@ -1,17 +1,11 @@
 import { encodeJson } from "@rsc-utils/json-utils";
-import { captureProcessExit, Logger } from "@rsc-utils/logger-utils";
+import { captureProcessExit } from "@rsc-utils/logger-utils";
 import type { Awaitable } from "@rsc-utils/type-utils";
 import { fork, type ChildProcess } from "child_process";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { fileURLToPath } from "node:url";
+import { getLogger } from "./internal/getLogger.js";
 import type { BufferHandler, BufferHandlerJsonError, BufferHandlerResponse } from "./types.js";
-
-let _logger: ReturnType<typeof Logger.package> | undefined;
-
-/** Lazily binds the package logger on first use, so an importing module can call Logger.init() with its own options before any AppServer logging occurs. */
-function getLogger(): ReturnType<typeof Logger.package> {
-	return (_logger ??= Logger.package("@rsc-utils/https-utils"));
-}
 
 /** Logs via error() and then returns a 500 error. */
 function errorReturn500(ex: any): BufferHandlerResponse<BufferHandlerJsonError> {

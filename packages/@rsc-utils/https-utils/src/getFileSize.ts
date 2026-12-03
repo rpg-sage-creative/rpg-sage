@@ -1,9 +1,9 @@
-import type { Optional } from "@rsc-utils/type-utils";
-import { Logger } from "@rsc-utils/logger-utils";
 import { typeError } from "@rsc-utils/error-utils";
+import type { Optional } from "@rsc-utils/type-utils";
 import type { FollowResponse, RedirectableRequest } from "follow-redirects";
 import type { IncomingMessage } from "node:http";
 import { getProtocol } from "./getProtocol.js";
+import { getLogger } from "./internal/getLogger.js";
 
 type Response = IncomingMessage & FollowResponse;
 
@@ -54,7 +54,7 @@ export function getFileSize(url: string): Promise<number> {
 		const protocol = getProtocol(url);
 		const options = { method:"HEAD" };
 
-		Logger.package("@rsc-utils/io-utils").trace(`${options.method} ${url}`);
+		getLogger().trace(`${options.method} ${url}`);
 
 		request = protocol.request(url, options, _response => {
 			response = _response;

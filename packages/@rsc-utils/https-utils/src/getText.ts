@@ -17,7 +17,7 @@ export function getText(url: string): Promise<string>;
 */
 export function getText<T = any>(url: string, postData: T, opts?: GetTextOpts): Promise<string>;
 
-export function getText<T = any>(url: string, postData?: T, opts?: GetTextOpts): Promise<string> {
+export async function getText<T = any>(url: string, postData?: T, opts?: GetTextOpts): Promise<string> {
 	const { bufferEncoding = "utf8", ...options } = opts ?? {};
-	return getBuffer(url, postData, options).then(buffer => buffer.toString(bufferEncoding));
+	return await getBuffer(url, postData, options).then(buffer => buffer.toString(bufferEncoding));
 }

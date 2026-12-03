@@ -1,7 +1,6 @@
 import { typeError } from "@rsc-utils/error-utils";
 import { fileExists, readFile } from "@rsc-utils/fs-utils";
 import { encodeJson } from "@rsc-utils/json-utils";
-import { Logger } from "@rsc-utils/logger-utils";
 import type { ProgressTracker } from "@rsc-utils/progress-utils";
 import type { Optional } from "@rsc-utils/type-utils";
 import type { FollowResponse, RedirectableRequest } from "follow-redirects";
@@ -10,6 +9,7 @@ import { pipeline } from "node:stream";
 import { createBrotliDecompress, createGunzip, type Gunzip } from "node:zlib";
 import { createHttpLogger } from "./createHttpLogger.js";
 import { getProtocol } from "./getProtocol.js";
+import { getLogger } from "./internal/getLogger.js";
 
 type Response = IncomingMessage | (IncomingMessage & FollowResponse);
 type Stream = IncomingMessage | (IncomingMessage & FollowResponse) | Gunzip;
@@ -129,7 +129,7 @@ export function getBuffer<T = any>(url: string, postData?: T, opts?: GetBufferOp
 			method: "GET"
 		};
 
-		Logger.package("io-utils").trace({ options, postData }, "%s %s", options.method, url);
+		getLogger().trace({ options, postData }, "%s %s", options.method, url);
 
 		const functionName = postData ? "request" : "get";
 		request = protocol[functionName](url, options, _response => {

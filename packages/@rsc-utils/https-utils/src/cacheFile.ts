@@ -1,5 +1,4 @@
 import { typeError } from "@rsc-utils/error-utils";
-import { trace } from "@rsc-utils/logger-utils";
 import type { ProgressTracker } from "@rsc-utils/progress-utils";
 import type { Optional } from "@rsc-utils/type-utils";
 import type { FollowResponse, RedirectableRequest } from "follow-redirects";
@@ -10,6 +9,7 @@ import { pipeline } from "node:stream";
 import { createGunzip, type Gunzip } from "node:zlib";
 import { createHttpLogger } from "./createHttpLogger.js";
 import { getProtocol } from "./getProtocol.js";
+import { getLogger } from "./internal/getLogger.js";
 
 type Opts = {
 	logPercent?: boolean;
@@ -51,12 +51,12 @@ export function cacheFile(...args: (string | Opts)[]): Promise<boolean> {
 
 		if (!existsSync(dirPath)) {
 
-			trace(`Creating folder: ${dirPath}`);
+			getLogger().trace(`Creating folder: ${dirPath}`);
 			mkdirSync(dirPath, { recursive:true });
 
 		}else if (existsSync(filePath)) {
 
-			trace(`Removing old file: ${filePath}`);
+			getLogger().trace(`Removing old file: ${filePath}`);
 			rmSync(filePath);
 
 		}
@@ -214,7 +214,7 @@ function processResponse({ filePath, response, resolve, reject, progressTracker 
 			reject("readStream.error", err)
 		);
 
-		trace(`Opening file for stream: ${filePath}`);
+		getLogger().trace(`Opening file for stream: ${filePath}`);
 
 		writeStream = createWriteStream(filePath, { encoding:"utf8" });
 
