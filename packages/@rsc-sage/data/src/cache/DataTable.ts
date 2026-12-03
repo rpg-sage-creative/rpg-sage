@@ -1,9 +1,11 @@
 import { formatDataFilePath, getCodeName, getDataRoot, } from "@rsc-sage/env";
 import { Arrayish } from "@rsc-utils/collection-utils";
+import { deleteFile, fileExists, filterFiles, readJsonFile, readText, writeFile } from "@rsc-utils/fs-utils";
 import type { Snowflake } from "@rsc-utils/id-utils";
-import { deleteFile, fileExists, filterFiles, readJsonFile, readJsonFileSync, readText, writeFile } from "@rsc-utils/fs-utils";
+import { decodeJson } from "@rsc-utils/json-utils";
 import { Logger, errorReturnEmptyArray, errorReturnFalse, errorReturnUndefined, warnReturnUndefined } from "@rsc-utils/logger-utils";
 import type { Optional } from "@rsc-utils/type-utils";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { ensureNonNilId } from "./internal/ensureNonNilId.js";
 import { getJsonPath } from "./internal/getJsonPath.js";
@@ -12,6 +14,25 @@ import { getReadHandler, type ReadHandler } from "./internal/getReadHandler.js";
 import { getWriteHandler, type WriteHandler } from "./internal/getWriteHandler.js";
 import { simplifyCacheItem, simplifyForLogging } from "./internal/simplify.js";
 import { objectTypeToTableName, type BaseCacheItem, type CacheItemObjectType, type CharacterCacheItem, type DataMode, type GameCacheItem } from "./types.js";
+
+/** @deprecated this needs to get replaced */
+function readJsonFileSync<T>(path: string): T | null {
+	if (!existsSync(path)) return null;
+
+	const buffer = readFileSync(path);
+	if (!Buffer.isBuffer(buffer)) return null;
+
+	const json = buffer?.toString("utf8") ?? null;
+	let object!: T | null;
+	if (json !== null) {
+		try {
+			object = decodeJson(json);
+		}catch(ex) {
+			object = null;
+		}
+	}
+	return object ?? null;
+}
 
 type DataTableConfigItem = {
 	/** default: "file" */
