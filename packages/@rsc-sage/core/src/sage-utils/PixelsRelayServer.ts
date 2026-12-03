@@ -144,12 +144,13 @@ async function serverHandler(bufferOrPayload: Buffer | PixelsDicePayload): Promi
 }
 
 export class PixelsRelayServer {
-	public static startServer(port: number): AppServer<RelayServerResponse> {
+	public static startServer(port: number, childProcess = false, maxRestarts?: number): AppServer<RelayServerResponse> {
 		const handlers = {
 			bufferHandler: serverHandler,
 			destroyHandler: destroyClient,
 			startHandler: startClient,
 		};
-		return AppServer.start("Pixels", port, handlers);
+		const options = { childProcess, entryModule:new URL("./startChildServer.js", import.meta.url), maxRestarts };
+		return AppServer.start("Pixels", port, handlers, options);
 	}
 }

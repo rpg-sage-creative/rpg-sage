@@ -1,7 +1,9 @@
 import { encodeJson } from "@rsc-utils/json-utils";
 import { captureProcessExit, Logger } from "@rsc-utils/logger-utils";
 import type { Awaitable } from "@rsc-utils/type-utils";
-import { createServer, type IncomingMessage, type ServerResponse, type Server } from "http";
+import { fork, type ChildProcess } from "child_process";
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
+import { fileURLToPath } from "node:url";
 import type { BufferHandler, BufferHandlerJsonError, BufferHandlerResponse } from "./types.js";
 
 let _logger: ReturnType<typeof Logger.package> | undefined;
@@ -40,6 +42,19 @@ type Handlers<T> = {
 	bufferHandler: BufferHandler<T>;
 	startHandler?: (app: AppServer<T>) => Awaitable<void>;
 	destroyHandler?: (app: AppServer<T>) => Awaitable<void>;
+};
+
+export type AppServerOptions = {
+	/** When true, the server is hosted in a forked child process instead of this one. */
+	childProcess?: boolean;
+	/**
+	 * The module (path or URL) the child process runs when childProcess is true. Required;
+	 * handlers are closures and cannot cross process boundaries, so the entry module must wire up its own.
+	 * It receives the name and port via the APP_SERVER_NAME/APP_SERVER_PORT env vars.
+	 */
+	entryModule?: string | URL;
+	/** When the child exits while this server is still started, restart it up to this many times (default 0). */
+	maxRestarts?: number;
 };
 
 /**
@@ -108,6 +123,34 @@ export class AppServer<T> {
 	}
 
 	public server?: Server;
+	public child?: ChildProcess;
+	protected childSpec?: { port: number; entryModule: string | URL };
+	protected maxRestarts = 0;
+	protected restarts = 0;
+
+	/** Forks the childSpec so a child process hosts (and wires up) its own server; handlers are not serialized across the process boundary. */
+	protected spawnChild(): void {
+		const { port, entryModule } = this.childSpec!;
+		const modulePath = typeof(entryModule) === "string" ? entryModule : fileURLToPath(entryModule);
+		const env = { ...process.env, APP_SERVER_NAME:this.name, APP_SERVER_PORT:String(port) };
+		const child = fork(modulePath, [], { stdio:"inherit", env });
+		child.on("exit", (code, signal) => {
+			delete this.child; // the child is gone whether or not we asked for it
+			if (!this.started) {
+				return; // intentional shutdown; destroy() cleared started before this async event fired
+			}
+			if (this.restarts < this.maxRestarts) { // the cap itself is the crash-loop protection
+				this.restarts++;
+				getLogger().warn(`AppServer<%s> child process exited (%s, %s); restart %s of %s.`, this.name, code, signal, this.restarts, this.maxRestarts);
+				this.spawnChild(); // synchronous; the handle is replaced before this event loop turn ends
+			}else {
+				getLogger().error(`AppServer<%s> child process exited (%s, %s).`, this.name, code, signal);
+			}
+		});
+		this.child = child;
+		this.log("info", `spawnChild(${port})`);
+	}
+
 	public create(): this {
 		if (this.server) {
 			return this;
@@ -141,6 +184,12 @@ export class AppServer<T> {
 
 	public destroy(): void {
 		this.callHandler(this.handlers?.destroyHandler);
+		const child = this.child;
+		if (child) {
+			delete this.child;
+			// SIGINT (not SIGTERM) so the child's own captureProcessExit can process
+			child.kill("SIGINT");
+		}
 		const server = this.server;
 		if (server) {
 			// stop accepting connections and emit "close" once drained
@@ -171,10 +220,25 @@ export class AppServer<T> {
 		return this;
 	}
 
-	public static start<T>(name: string, port: number, handlers: Handlers<T>): AppServer<T>;
-	public static start<T>(name: string, port: number, bufferHandler: BufferHandler<T>): AppServer<T>;
-	public static start<T>(name: string, port: number, arg: Handlers<T> | BufferHandler<T>): AppServer<T> {
+	public static start<T>(name: string, port: number, handlers: Handlers<T>, options?: AppServerOptions): AppServer<T>;
+	public static start<T>(name: string, port: number, bufferHandler: BufferHandler<T>, options?: AppServerOptions): AppServer<T>;
+	public static start<T>(name: string, port: number, arg: Handlers<T> | BufferHandler<T>, options?: AppServerOptions): AppServer<T> {
 		const handlers = typeof(arg) === "function" ? { bufferHandler:arg } : arg;
-		return new AppServer(name, handlers).listen(port);
+		const app = new AppServer(name, handlers);
+		if (options?.childProcess) {
+			const entryModule = options.entryModule;
+			if (!entryModule) {
+				throw new Error(`AppServer<${name}> childProcess requires an entryModule; handlers cannot cross process boundaries.`);
+			}
+			app.port = port;
+			app.started = true; // the child owns the socket, so a local listen() would be a second server
+			app.maxRestarts = options.maxRestarts ?? 0;
+			app.childSpec = { port, entryModule };
+			app.spawnChild();
+			captureProcessExit(app); // kill the child when this process exits, so dev runs don't orphan servers
+		}else {
+			app.listen(port);
+		}
+		return app;
 	}
 }

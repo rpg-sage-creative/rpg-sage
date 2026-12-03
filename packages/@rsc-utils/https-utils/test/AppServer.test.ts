@@ -1,6 +1,8 @@
 import { once } from "node:events";
 import type { Server } from "node:http";
 import type { AddressInfo } from "node:net";
+import { setTimeout as sleep } from "node:timers/promises";
+import type { ChildProcess } from "node:child_process";
 import { afterEach, describe, expect, test } from "vitest";
 import { AppServer } from "../build/index.js";
 
@@ -36,6 +38,21 @@ async function ready(app: AppServer<any>): Promise<number> {
 
 function post(port: number, body?: string): Promise<Response> {
 	return fetch(`http://127.0.0.1:${port}/`, { method:"POST", body });
+}
+
+// a minimal child entry module: stays alive until SIGINT, like a service entry without binding a port
+const childEntry = new URL("./fixtures/childEntry.js", import.meta.url);
+
+// restarts happen synchronously inside the exit handler, so this just waits for the handle to be replaced
+async function respawned(app: AppServer<any>, previous: ChildProcess): Promise<ChildProcess> {
+	for (let i = 0; i < 100; i++) {
+		const child = app.child;
+		if (child && child !== previous) {
+			return child;
+		}
+		await sleep(10);
+	}
+	throw new Error(`AppServer<${app.name}> did not restart its child`);
 }
 
 const jsonHandler = async (buf: Buffer): Promise<any> => ({ statusCode:200, contentType:"application/json", body:{ echo:buf.toString() } });
@@ -217,6 +234,53 @@ describe("https", () => {
 				await ready(app);
 
 				expect(app.server?.listening).toBe(true);
+			});
+
+		});
+
+		describe("childProcess", () => {
+
+			test(`childProcess without an entryModule throws — handlers cannot cross process boundaries`, () => {
+				expect(() => AppServer.start<any>("T", 0, jsonHandler, { childProcess:true })).toThrow(/entryModule/);
+			});
+
+			test(`childProcess forks the entryModule instead of creating a local server`, async () => {
+				const app = AppServer.start<any>("T", 0, jsonHandler, { childProcess:true, entryModule:childEntry });
+				const child = app.child;
+				expect(child).toBeDefined();
+				expect(app.server).toBeUndefined(); // no local socket; the child owns it
+
+				await once(child!, "message"); // wait for the fixture's ready handshake before signaling shutdown
+				app.destroy();
+				expect(app.child).toBeUndefined(); // destroy() releases the handle
+
+				const [code] = await once(child!, "exit") as [number | null];
+				expect(code).toBe(0); // destroy() sends SIGINT, which the fixture handles by exiting cleanly
+			});
+
+			test(`a child that dies on its own is dropped from the handle`, async () => {
+				const app = AppServer.start<any>("T", 0, jsonHandler, { childProcess:true, entryModule:childEntry });
+				const child = app.child!;
+
+				child.kill("SIGKILL"); // simulate a crash (bypasses the fixture's SIGINT handler)
+				await once(child, "exit");
+
+				expect(app.child).toBeUndefined(); // the exit listener cleaned up (maxRestarts defaults to 0)
+			});
+
+			test(`childProcess restarts a crashed child until maxRestarts is exhausted`, async () => {
+				const app = AppServer.start<any>("T", 0, jsonHandler, { childProcess:true, entryModule:childEntry, maxRestarts:1 });
+				const first = app.child!;
+				await once(first, "message"); // ready handshake
+
+				first.kill("SIGKILL");
+				const second = await respawned(app, first); // restart 1 of 1 replaced the handle
+				expect(second).not.toBe(first);
+
+				second.kill("SIGKILL"); // this crash exhausts maxRestarts
+				await once(second, "exit");
+
+				expect(app.child).toBeUndefined(); // no third fork
 			});
 
 		});

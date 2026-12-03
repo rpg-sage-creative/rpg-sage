@@ -26,15 +26,17 @@ const services = {
 	By default, maps are rendered in Sage's primary thread.
 	We can run them in separate processes using pm2 and services.config.cjs.
 	The --spawnServices flag tells Sage to run those services as child processes of Sage to simplify starting/stopping for testing.
+	They are now spawned as child processes, making them behave closer to stable (where they are completely separate apps).
 */
 const spawnServices = process.argv.includes("--spawnServices");
+const MaxServiceRestarts = 3; // a service child process that dies is restarted up to this many times
 
 Object.entries(services).forEach(([ serviceName, service ]) => {
 	// Whether we spawn the services or not, we need to set the endpoints
 	service.setEndpoint(getEndpoint(serviceName));
 
 	if (spawnServices) {
-		service.startServer(getPort(serviceName));
+		service.startServer(getPort(serviceName), spawnServices, MaxServiceRestarts);
 	}
 });
 

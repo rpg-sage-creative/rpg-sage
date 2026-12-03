@@ -109,7 +109,8 @@ export abstract class RenderableMap implements GameMap {
 		RenderableMap.setEndpoint(data);
 	}
 
-	public static startServer(port: number): AppServer<MapRenderResponse> {
-		return AppServer.start("Map", port, { bufferHandler:serverHandler });
+	public static startServer(port: number, childProcess = false, maxRestarts?: number): AppServer<MapRenderResponse> {
+		const options = { childProcess, entryModule:new URL("./internal/startChildServer.js", import.meta.url), maxRestarts };
+		return AppServer.start("Map", port, { bufferHandler:serverHandler }, options);
 	}
 }
