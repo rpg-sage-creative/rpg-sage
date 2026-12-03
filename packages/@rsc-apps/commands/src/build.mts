@@ -1,6 +1,6 @@
 import { buildAndCount } from "@rsc-chat/discord-utils";
 import { getCodeName, getDataRoot } from "@rsc-sage/env";
-import { findJsonFile, writeFileSync } from "@rsc-utils/fs-utils";
+import { findJsonFile, writeFile } from "@rsc-utils/fs-utils";
 import { captureProcessExit, Logger } from "@rsc-utils/logger-utils";
 import { commandPathValidator } from "./utils/commandPathValidator.js";
 
@@ -28,7 +28,7 @@ async function main() {
 		// build all slash commands for the bot and save the json
 		try {
 			const { builders, characterCount } = await buildAndCount(commandPathValidator);
-			writeFileSync(`./data/slash/${codeName}.json`, builders, { makeDir:true, formatted:true });
+			await writeFile(`./data/slash/${codeName}.json`, builders, { makeDir:true, formatted:true });
 			Logger.package("@rsc-apps/command").info("Slash Commands built for %s: %d commands; %d characters", codeName, builders.length, characterCount);
 		}catch(ex) {
 			Logger.package("@rsc-apps/command").error(ex);
