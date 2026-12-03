@@ -244,6 +244,17 @@ describe("https", () => {
 				expect(() => AppServer.start<any>("T", 0, jsonHandler, { childProcess:true })).toThrow(/entryModule/);
 			});
 
+			test(`a child whose entryModule is missing exits nonzero and is dropped from the handle`, async () => {
+				const missing = new URL("./fixtures/noSuchEntry.js", import.meta.url);
+				const app = AppServer.start<any>("T", 0, jsonHandler, { childProcess:true, entryModule:missing });
+				const child = app.child!;
+
+				// spawn succeeds (node starts); node then fails to load the module, so this is exit(1), not an error event
+				const [code] = await once(child, "exit") as [number | null];
+				expect(code).toBe(1);
+				expect(app.child).toBeUndefined(); // the exit listener cleaned up (maxRestarts defaults to 0)
+			});
+
 			test(`childProcess forks the entryModule instead of creating a local server`, async () => {
 				const app = AppServer.start<any>("T", 0, jsonHandler, { childProcess:true, entryModule:childEntry });
 				const child = app.child;

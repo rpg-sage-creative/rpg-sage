@@ -134,6 +134,10 @@ export class AppServer<T> {
 		const modulePath = typeof(entryModule) === "string" ? entryModule : fileURLToPath(entryModule);
 		const env = { ...process.env, APP_SERVER_NAME:this.name, APP_SERVER_PORT:String(port) };
 		const child = fork(modulePath, [], { stdio:"inherit", env });
+		child.on("error", (ex: any) => {
+			delete this.child; // a failed fork emits error but never exit; without this listener the parent would crash on the unhandled event
+			getLogger().error(ex);
+		});
 		child.on("exit", (code, signal) => {
 			delete this.child; // the child is gone whether or not we asked for it
 			if (!this.started) {
