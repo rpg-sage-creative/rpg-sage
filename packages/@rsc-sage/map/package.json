@@ -12,6 +12,7 @@
 	},
 	"dependencies": {
 		"@napi-rs/canvas": "^0.1.88",
+		"@rsc-utils/error-utils": "workspace:",
 		"@rsc-utils/https-utils": "workspace:",
 		"@rsc-utils/json-utils": "workspace:",
 		"@rsc-utils/logger-utils": "workspace:",

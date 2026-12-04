@@ -51,7 +51,7 @@ export type ImageMeta = {
 	url: string;
 };
 
-export type GameMapLayerImage = ImageMeta & Partial<HasClip> & HasOffset & HasSize;
+export type GameMapLayerImage = ImageMeta & Partial<HasClip> & Partial<HasOffset> & HasSize;
 
 export type GameMapBackgroundImage = ImageMeta & Partial<HasClip>;
 
