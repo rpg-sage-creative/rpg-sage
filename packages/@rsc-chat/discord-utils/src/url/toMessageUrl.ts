@@ -20,6 +20,5 @@ export function toMessageUrl(ref: Optional<MessageOrPartial | MessageReferenceOr
 			}
 		}
 	}
-	console.log("%j", ref);
 	return undefined;
 }

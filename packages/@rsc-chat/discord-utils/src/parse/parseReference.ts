@@ -45,8 +45,8 @@ function parseChannel(channel: Channel): MessageReference | undefined {
 	};
 }
 
-/** Parses a discord message url into a MessageReference based on the type of url expected. */
-export function parseReference(value: Optional<string>, type: ReferenceType): MessageReference | undefined;
+/** Parses a discord url into a MessageReference; the type defaults to "message" when omitted. */
+export function parseReference(value: Optional<string>, type?: ReferenceType): MessageReference | undefined;
 
 /** Parses a discord Message or Channel into a MessageReference. */
 export function parseReference(value: Optional<Channel | MessageOrPartial>): MessageReference | undefined;

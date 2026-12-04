@@ -8,7 +8,12 @@ import { URL } from "node:url";
  */
 export function isDiscordAttachmentCdnUrl(value: string): boolean {
 	if (!value) return false;
-	const url = new URL(value);
+	let url: URL;
+	try {
+		url = new URL(value);
+	}catch {
+		return false;
+	}
 	return url
 		&& (url.host === "cdn.discordapp.com" || url.host === "media.discordapp.net")
 		&& url.pathname.startsWith("/attachments/")
