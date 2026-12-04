@@ -11,6 +11,7 @@
 		"vitest": "^4.1.10"
 	},
 	"dependencies": {
+		"@rsc-utils/error-utils": "workspace:",
 		"@rsc-utils/string-utils": "workspace:",
 		"@rsc-utils/type-utils": "workspace:"
 	},

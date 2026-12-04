@@ -1,3 +1,4 @@
+import { typeError } from "@rsc-utils/error-utils";
 import { stringFormat } from "@rsc-utils/string-utils";
 import type { Optional } from "@rsc-utils/type-utils";
 import { getWikiUrl, hasWikiUrl } from "./getWikiUrl.js";
@@ -348,6 +349,10 @@ if (context) then use key_context; ex: CHAR:"Character", CHAR_PC:"Player Charact
 */
 
 export function getLocalizedText(key: LocalizedTextKey, lang: Lang, ...args: Arg[]): string {
+	if (!hasLocalizedText(key)) {
+		throw typeError({ argKey:"key", mustBe:"a valid LocalizedTextKey", value:key });
+	}
+
 	const text = all[lang]?.[key] ?? enUS[key];
 
 	if (key.endsWith("_WIKI") && !args.length) {
