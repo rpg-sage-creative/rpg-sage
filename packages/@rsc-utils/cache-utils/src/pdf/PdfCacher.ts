@@ -3,9 +3,9 @@ import { getBuffer } from "@rsc-utils/https-utils";
 import { generateSnowflake, type Snowflake } from "@rsc-utils/id-utils";
 import { noop, type Optional } from "@rsc-utils/type-utils";
 import { format } from "node:path";
-import PDFParser from "pdf2json";
 import { PdfJsonFieldManager, type PdfJsonFieldTransmuter } from "./PdfJsonFieldManager.js";
 import { PdfJsonManager } from "./PdfJsonManager.js";
+import { parsePdf } from "./internal/parsePdf.js";
 import type { CheckField, Field, PdfJson, TextField } from "./types.js";
 
 /** Copies a pdf from the given url to a local file before trying to read it. */
@@ -43,55 +43,12 @@ export class PdfCacher {
 			return Promise.reject(new Error(`No Cache to read: ${this.id}`));
 		}
 
-		return new Promise((resolve, reject) => {
-			const pdfParser = new PDFParser();
-
-			//#region timeout logic
-
-			// this timer is to avoid hanging a process
-			let timer: NodeJS.Timeout;
-			// how many seconds to wait
-			const TIMER_MS = 2000;
-			// reset counter keeps us from running too long
-			let resetCount = 0;
-			// (arbitrary number)
-			const MAX_RESETS = 5;
-			// clears the timer during cleanup
-			const clearTimer = () => timer ? clearTimeout(timer) : void 0;
-			// resets the counter during various events
-			const resetTimer = () => {
-				if (resetCount < MAX_RESETS) {
-					clearTimer();
-					// instead of having more resolve/reject logic, simply use the pdfParser's emit to pass along an error
-					timer = setTimeout(() => pdfParser.emit("pdfParser_dataError", { parserError:"TIMEOUT" }), TIMER_MS);
-				}
-			};
-
-			//#endregion
-
-			pdfParser.once("pdfParser_dataError", async (errData: any) => {
-				clearTimer();
-				await this.removeCache();
-				reject(errData?.parserError);
-			});
-
-			pdfParser.once("pdfParser_dataReady", async (json: any) => {
-				clearTimer();
-				await this.removeCache();
-				resolve(json);
-			});
-
-			pdfParser.once("data", resetTimer);
-
-			pdfParser.once("readable", _meta => {
-				/** @todo logic here for testing headers? */
-				resetTimer();
-			});
-
-			pdfParser.loadPDF(this.cachedPdfPath).then(resetTimer);
-
-			resetTimer();
-		});
+		try {
+			const { json } = await parsePdf(this.cachedPdfPath);
+			return json;
+		}finally {
+			await this.removeCache();
+		}
 	}
 
 	/** Reads the local file and returns the Fields returned by PDFParser. */
@@ -101,71 +58,26 @@ export class PdfCacher {
 			return Promise.reject(new Error(`No Cache to read: ${this.id}`));
 		}
 
-		/** @todo rewrite using .withResolvers to ensure we clear timers and remove cache */
-		return new Promise((resolve, reject) => {
-			const pdfParser = new PDFParser();
-
-			//#region timeout logic
-
-			// this timer is to avoid hanging a process
-			let timer: NodeJS.Timeout;
-			// how many seconds to wait
-			const TIMER_MS = 2000;
-			// reset counter keeps us from running too long
-			let resetCount = 0;
-			// (arbitrary number)
-			const MAX_RESETS = 5;
-			// clears the timer during cleanup
-			const clearTimer = () => timer ? clearTimeout(timer) : void 0;
-			// resets the counter during various events
-			const resetTimer = () => {
-				if (resetCount < MAX_RESETS) {
-					clearTimer();
-					// instead of having more resolve/reject logic, simply use the pdfParser's emit to pass along an error
-					timer = setTimeout(() => pdfParser.emit("pdfParser_dataError", { parserError:"TIMEOUT" }), TIMER_MS);
+		try {
+			const { parser } = await parsePdf(this.cachedPdfPath);
+			const fieldData = parser.getAllFieldData() ?? [];
+			return fieldData.map(data => {
+				switch(data.type) {
+					case "box":
+						return { name:data.id, checked:data.value } as CheckField;
+					case "radio":
+						return { name:data.value, checked:true } as CheckField;
+					case "date":
+					case "link":
+					case "signature":
+					case "alpha":
+					default:
+						return { name:data.id, value:data.value } as TextField;
 				}
-			};
-
-			//#endregion
-
-			pdfParser.once("pdfParser_dataError", async (errData: any) => {
-				clearTimer();
-				await this.removeCache();
-				reject(errData?.parserError);
 			});
-
-			pdfParser.once("pdfParser_dataReady", async () => {
-				clearTimer();
-				await this.removeCache();
-				const fieldData = pdfParser?.getAllFieldData() ?? [];
-				const fields = fieldData.map(data => {
-					switch(data.type) {
-						case "box":
-							return { name:data.id, checked:data.value } as CheckField;
-						case "radio":
-							return { name:data.value, checked:true } as CheckField;
-						case "date":
-						case "link":
-						case "signature":
-						case "alpha":
-						default:
-							return { name:data.id, value:data.value } as TextField;
-					}
-				});
-				resolve(fields);
-			});
-
-			pdfParser.once("data", resetTimer);
-
-			pdfParser.once("readable", _meta => {
-				/** @todo logic here for testing headers? */
-				resetTimer();
-			});
-
-			pdfParser.loadPDF(this.cachedPdfPath).then(resetTimer);
-
-			resetTimer();
-		});
+		}finally {
+			await this.removeCache();
+		}
 	}
 
 	/** Convenience for: PdfJsonManager.from(await this.read()) */

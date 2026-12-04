@@ -1,31 +1,39 @@
-import { join, resolve } from "node:path";
+import { mkdtempSync, rmSync } from "node:fs";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
 import { tagLiterals } from "@rsc-tools/dev-scripts";
 import { Logger, error } from "@rsc-utils/logger-utils";
-import { PdfCacher, PdfJsonFieldManager, PdfJsonManager, writeFileSync } from "../../build/index.js";
-import { beforeAll, describe, test, expect } from "vitest";
+import { beforeAll, afterAll, describe, expect, test } from "vitest";
+import { PdfCacher, PdfJsonManager } from "../../build/index.js";
 
-const CACHE_PATH = "/Users/randaltmeyer/git/rsc/rpg-sage/packages/@rsc-utils/cache-utils/test";
+function toTestFileUrl(name: string): string {
+	return new URL(`./in/${name}`, import.meta.url).href;
+}
+
+let scratch: string;
 
 beforeAll(() => {
 	Logger.init({ dev:true });
-	PdfCacher.globalCachePath = CACHE_PATH;
+	scratch = mkdtempSync(join(tmpdir(), "cache-utils-pdf-"));
+	PdfCacher.globalCachePath = join(scratch, "cache");
 });
 
-function toTestFilePath(...parts) {
-	return "file://" + resolve(join("packages", "@rsc-utils", "cache-utils", "test", ...parts));
-}
+afterAll(() => {
+	rmSync(scratch, { recursive:true, force:true });
+	PdfCacher.globalCachePath = undefined;
+});
 
 describe("pdf", () => {
 	describe("PdfCacher", () => {
 
 		const tests = [
 			{ url:"https://code.rpgsage.app/test/pdf/pathbuilder-2e-mal-level-4.pdf", values:[{ key:"CharacterName",value:"Malken'throp (Mal)"}] },
-			{ url:toTestFilePath("pdf", "in", "BudMastercraft.pdf"), values:[{ key:"text_1wgcm", value:"Character Name" }] },
+			{ url:toTestFileUrl("BudMastercraft.pdf"), values:[{ key:"text_1wgcm", value:"Character Name" }] },
 		];
 
-		tests.forEach(({ url, values }, index) => {
+		tests.forEach(({ url, values }) => {
 
-			const testFields = fieldManager => {
+			const testFields = (fieldManager: any) => {
 				values.forEach(({ key, value }) => {
 					expect(fieldManager.getValue(key)).toBe(value);
 				});
@@ -36,62 +44,51 @@ describe("pdf", () => {
 				test(tagLiterals`await PdfCacher.read(${url}).catch(error)`, async () => {
 					const content = await PdfCacher.read(url).catch(error);
 					expect(content).toBeDefined();
-					const jsonManager = PdfJsonManager.from(content);
+					const jsonManager = PdfJsonManager.from(content as any);
 					expect(jsonManager).toBeDefined();
 					expect(jsonManager.hasAllSnippets("Hit%20Points")).toBe(true);
-					const fieldManager = jsonManager.fields;
-					testFields(fieldManager);
-					// writeFileSync(`./test/pdf/out/read-${index}.json`, content, { formatted:true, makeDir:true });
-				});
+					testFields(jsonManager.fields);
+				}, 15*1000);
 
 				test(tagLiterals`await PdfCacher.readFields(${url}).catch(error)`, async () => {
 					const fieldManager = await PdfCacher.readFields(url).catch(error);
 					expect(fieldManager).toBeDefined();
 					testFields(fieldManager);
-					// writeFileSync(`./test/pdf/out/readFields-${index}.json`, fieldManager.fields, { formatted:true, makeDir:true });
-				});
+				}, 15*1000);
 
 			});
 		});
 
+		describe("local fixtures", () => {
+
+			test("PdfCacher.createManager reads text and checkbox fields from a character sheet", async () => {
+				const manager = await PdfCacher.createManager(toTestFileUrl("1264091676897448063.pdf"));
+				expect(manager).toBeDefined();
+				expect(manager!.getString("Character_Name")).toBe("Todd Campbell");
+				expect(manager!.isChecked("Ale_1")).toBe(true);
+			}, 15*1000);
+
+			test("PdfCacher.read rejects when the parser stalls", async () => {
+				// Tjut!.pdf trips a "Bad encoding in flate stream" error inside pdf2json and goes silent;
+				// the inactivity timer settles it with a typed Error instead of the old raw "TIMEOUT" string.
+				const ex = await PdfCacher.read(toTestFileUrl("Tjut!.pdf")).catch(ex => ex);
+				expect(ex).toBeInstanceOf(Error);
+				expect((ex as Error).message).toMatch(/timed out after 2000ms without parser events/);
+			}, 15*1000);
+
+			test("static conveniences resolve to undefined for a missing url", async () => {
+				expect(await PdfCacher.read(undefined)).toBeUndefined();
+				expect(await PdfCacher.readFields(undefined)).toBeUndefined();
+				expect(await PdfCacher.createManager(undefined)).toBeUndefined();
+			});
+
+			test("PdfCacher.read rejects when the url cannot be cached", async () => {
+				const ex = await new PdfCacher("file:///no-such-dir/missing.pdf").read().catch(ex => ex);
+				expect(ex).toBeInstanceOf(Error);
+				expect((ex as Error).message).toMatch(/^No Cache to read: \d+$/);
+			});
+
+		});
+
 	});
 });
-// runTests(async function test_PdfUtils() {
-// 	const urlOne = "https://code.rpgsage.app/test/pdf/pathbuilder-2e-mal-level-4.pdf";
-// 	const contentOne = await PdfCacher.read(urlOne).catch(error);
-// 	assert(!!contentOne, "File (Mal) was NOT cached and read.");
-// 	const managerOne = PdfJsonFieldManager.from(contentOne);
-// 	const nameOne = managerOne.getValue("CharacterName");
-// 	assert(nameOne === "Malken'throp (Mal)", `Wrong CharacterName: ${nameOne}`);
-// 	// writeFileSync("./test/pdf/out/mal.json", contentOne);
-
-// 	const urlTwo = toTestFilePath("pdf","in","1264091676897448063.pdf");
-// 	const managerTwo = await PdfCacher.createManager(urlTwo).catch(error);
-// 	const nameTwo = managerTwo.getString("Character_Name");
-// 	const ale_1 = managerTwo.isChecked("Ale_1");
-// 	assert(nameTwo === "Todd Campbell", `Wrong Character_Name: ${nameTwo}`);
-// 	assert(ale_1, `Not Checked (Ale_1): ${ale_1}`);
-// 	// writeFileSync("./test/pdf/out/todd.json", contentTwo);
-
-// 	const urlThree = toTestFilePath("pdf","in","BudMastercraft.pdf");
-// 	const contentThree = await PdfCacher.read(urlThree).catch(error);
-// 	assert(!!contentThree, "File (Bud) was NOT cached and read.");
-// 	const managerThree = new PdfJsonFieldManager(contentThree, f => ({ id:+f.name.replace(/\D/g, ""), ...f }));
-// 	const nameThree = managerThree.getValue(1);
-// 	assert(nameThree === "Character Name", `Wrong Character_Name: ${nameThree}`);
-
-// 	const urlFour = toTestFilePath("pdf","in","Tjut!.pdf");
-// 	const contentFour = await PdfCacher.read(urlFour).catch(error);
-// 	assert(!contentFour, `Tjut! can't be read, thus this should be false, negated, and thus ok.`);
-// 	// assert(!!contentFour, "File (Tjut!) was NOT cached and read.");
-// 	// const managerFour = new PdfJsonFieldManager(contentFour, f => ({ id:+f.name.replace(/\D/g, ""), ...f }));
-// 	// const nameFour = managerFour.getValue(1);
-// 	// assert(nameFour === "Tjut!", `Wrong Character_Name: ${nameFour}`);
-// }, true);
-
-		// test(`/Users/randaltmeyer/git/rsc/io-utils/test/pdf/in/Nitrobytev2.pdf`, async () => {
-		// 	const url = "file:/Users/randaltmeyer/git/rsc/io-utils/test/pdf/in/Nitrobytev2.pdf";
-		// 	const content = await PdfCacher.read(url).catch(error);
-		// 	expect(content).toBeDefined();
-		// 	console.debug(content);
-		// });

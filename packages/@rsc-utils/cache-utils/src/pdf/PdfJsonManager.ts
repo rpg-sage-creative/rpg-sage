@@ -6,7 +6,7 @@ export class PdfJsonManager<T extends PdfJson = PdfJson> {
 	public fields: PdfJsonFieldManager;
 	/** Was this created with json that was non-null and non-undefined. */
 	public isDefined: boolean;
-	/** Does this created with json that has keys.  */
+	/** True when the json is missing or has no keys. */
 	public isEmpty: boolean;
 	public json?: T;
 
@@ -15,7 +15,7 @@ export class PdfJsonManager<T extends PdfJson = PdfJson> {
 			this.json = input instanceof PdfJsonManager ? input.json : input;
 		}
 		this.isDefined = isDefined(this.json);
-		this.isEmpty = this.isDefined ? Object.keys(this.json as T).length > 0 : false;
+		this.isEmpty = Object.keys(this.json ?? {}).length === 0;
 		this.fields = PdfJsonFieldManager.from(this.json);
 	}
 

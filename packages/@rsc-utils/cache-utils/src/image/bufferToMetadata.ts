@@ -1,5 +1,5 @@
 import type { Optional } from "@rsc-utils/type-utils";
-import ExifReader from "exifreader";
+import ExifReader, { type Tags } from "exifreader";
 
 type ImageType = "gif" | "jpeg" | "png" | "webp";
 
@@ -10,11 +10,17 @@ export type ImageMetadata = {
 	width: number;
 };
 
+/** Reads ExifReader tags; returns undefined for missing, empty, or unparseable buffers. */
 export function bufferToMetadata(buffer: Optional<Buffer>): ImageMetadata | undefined {
 	const size = buffer?.length ?? 0;
 	if (!size) return undefined;
 
-	const tags = ExifReader.load(buffer!);
+	let tags: Optional<Tags>;
+	try {
+		tags = ExifReader.load(buffer!);
+	}catch {
+		return undefined;
+	}
 	if (!tags) return undefined;
 
 	const type = tags["FileType"]?.value as ImageType;

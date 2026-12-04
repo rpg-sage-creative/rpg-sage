@@ -4,7 +4,7 @@ import type { CheckField, PageJson } from "../types.js";
  * @internal
  * Reads the PDF json and returns all of the checkbox fields.
  */
-export function collectCheckFields(page: PageJson): CheckField[] {
+export function collectCheckFields(page: PageJson, pageIndex: number): CheckField[] {
 	const fields: CheckField[] = [];
 	const checkFields = page.Boxsets ?? [];
 	checkFields.forEach(field => {
@@ -14,7 +14,7 @@ export function collectCheckFields(page: PageJson): CheckField[] {
 					const name = (box.id?.Id ?? "").trim();
 					const checked = box.checked === true;
 					if (name) {
-						fields.push({ name, checked });
+						fields.push({ name, checked, pageIndex });
 					}
 				}
 			});

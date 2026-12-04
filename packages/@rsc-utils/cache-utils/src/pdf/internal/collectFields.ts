@@ -7,11 +7,11 @@ import { collectTextFields } from "./collectTextFields.js";
 export function collectFields(json: Optional<PdfJson>): Field[] {
 	const fields: Field[] = [];
 	const pages = json?.Pages ?? [];
-	pages.forEach(page => {
-		const textFields = collectTextFields(page);
+	pages.forEach((page, index) => {
+		const textFields = collectTextFields(page, index);
 		textFields.forEach(field => fields.push(field));
 
-		const checkFields = collectCheckFields(page);
+		const checkFields = collectCheckFields(page, index);
 		checkFields.forEach(field => fields.push(field));
 	});
 	return fields;

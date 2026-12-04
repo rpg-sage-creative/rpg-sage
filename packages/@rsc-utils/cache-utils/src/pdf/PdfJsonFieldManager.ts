@@ -16,7 +16,7 @@ export class PdfJsonFieldManager {
 				this.fields = input.fields.slice();
 
 			}else if (Array.isArray(input)) {
-				this.fields = input;
+				this.fields = input.slice();
 
 			}else {
 				this.fields = collectFields(input);
@@ -25,7 +25,10 @@ export class PdfJsonFieldManager {
 			this.fields = [];
 		}
 		if (transmuter) {
-			this.fields = this.fields.map(({ name, value, checked }: any) => transmuter({ name, value, checked }));
+			// TODO: figure out a better type cast here to avoid using "any"
+			this.fields = this.fields.map((field: any) =>
+				transmuter({ name:field.name, value:field.value, checked:field.checked, pageIndex:field.pageIndex })
+			);
 		}
 		this.initialLength = this.fields.length;
 	}

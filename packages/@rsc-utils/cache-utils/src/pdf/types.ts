@@ -1,9 +1,9 @@
 
 /** Represents a textbox of an extracted PDF. */
-export type TextField = { name:string; value:string; };
+export type TextField = { name:string; pageIndex:number; value:string; };
 
 /** Represents a checkbox of an extracted PDF. */
-export type CheckField = { name:string; checked:boolean; };
+export type CheckField = { name:string; pageIndex:number; checked:boolean; };
 
 /** Represents a textbox or checkbox of an extracted PDF. */
 export type Field = TextField | CheckField;
