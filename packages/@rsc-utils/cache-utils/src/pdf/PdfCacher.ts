@@ -1,13 +1,50 @@
+import { rangeError, typeError } from "@rsc-utils/error-utils";
 import { deleteFile, writeFile } from "@rsc-utils/fs-utils";
-import { getBuffer } from "@rsc-utils/https-utils";
+import { AppServer, getBuffer, getJson, type AppServerEndpoint } from "@rsc-utils/https-utils";
 import { generateSnowflake, type Snowflake } from "@rsc-utils/id-utils";
+import { Logger } from "@rsc-utils/logger-utils";
 import { noop, type Optional } from "@rsc-utils/type-utils";
 import { format } from "node:path";
 import { PdfJsonFieldManager, type PdfJsonFieldTransmuter } from "./PdfJsonFieldManager.js";
 import { PdfJsonManager } from "./PdfJsonManager.js";
 import { parsePdf } from "./internal/parsePdf.js";
 import { repairPdf, type PdfRepair } from "./internal/repairPdf.js";
-import type { CheckField, Field, PdfJson, TextField } from "./types.js";
+import { serverHandler } from "./internal/serverHandler.js";
+import type { PdfJson, PdfParseError, CheckField, Field, TextField } from "./types.js";
+
+/**
+ * Catches an error when using the pdf server to parse pdfs.
+ * Returns false so parsing falls back to this process; the server is unreachable, not refusing.
+ */
+function catchBufferFetch(err: any): false {
+	if (String(err).includes("ECONNREFUSED")) {
+		Logger.package("@rsc-utils/cache-utils").warn(`PdfServer down.`);
+	}else {
+		Logger.package("@rsc-utils/cache-utils").error(`PdfServer error:`, err);
+	}
+	return false;
+}
+
+/**
+ * Parses a pdf url, offloading to the AppServer when an endpoint is set.
+ * Transport failures fall back to this process; a server-side failure envelope surfaces as a throw,
+ * so callers see the same errors whether or not the work was offloaded.
+ */
+async function readPdfData<U>(url: string): Promise<U> {
+	const endpointUrl = PdfCacher.endpointUrl;
+	if (endpointUrl) {
+		Logger.package("@rsc-utils/cache-utils").trace(`Parsing Pdf via AppServer.`);
+		const response = await getJson<PdfJson | PdfParseError>(endpointUrl, { url }).catch(catchBufferFetch);
+		if (response !== false) {
+			if ("error" in response) {
+				throw new Error(response.error);
+			}
+			return response as U;
+		}
+	}
+	Logger.package("@rsc-utils/cache-utils").trace(`Parsing Pdf in main thread.`);
+	return new PdfCacher(url).read<U>();
+}
 
 /** Copies a pdf from the given url to a local file, repairing corrupt streams when possible, before trying to read it. */
 export class PdfCacher {
@@ -150,10 +187,10 @@ export class PdfCacher {
 		return await deleteFile(this.cachedPdfPath).catch(() => false);
 	}
 
-	/** Convenience for new PdfCacher(url).read(); */
+	/** Convenience for new PdfCacher(url).read(); offloads to the AppServer when an endpoint is set. */
 	public static async read<U>(url: Optional<string>): Promise<U | undefined> {
 		if (url) {
-			return await new PdfCacher(url).read();
+			return await readPdfData<U>(url);
 		}
 		return undefined;
 	}
@@ -174,6 +211,46 @@ export class PdfCacher {
 		const { promise, resolve, reject } = Promise.withResolvers<PdfJsonManager<U>>();
 		PdfCacher.read<U>(url).then(json => resolve(PdfJsonManager.from(json)), reject);
 		return promise;
+	}
+
+	public static endpointUrl: string = "";
+	/**
+	 * Sets the endpoint used to parse pdfs via an AppServer.
+	 * Accepts a url string or an endpoint object with an integer port from 1 to 65535.
+	 * Invalid args throw rather than silently keeping the previous endpoint,
+	 * which would quietly fall back to parsing pdfs in the main thread.
+	 */
+	public static setEndpoint(endpointUrl: string): void;
+	public static setEndpoint(endpoint: Partial<AppServerEndpoint>): void;
+	public static setEndpoint(endpointOrUrl: string | Partial<AppServerEndpoint>): void {
+		if (typeof(endpointOrUrl) === "string") {
+			const endpointUrl = endpointOrUrl.trim();
+			if (!endpointUrl) {
+				throw typeError({argKey:"endpointOrUrl", mustBe:"a non-empty url", value:endpointOrUrl});
+			}
+			PdfCacher.endpointUrl = endpointUrl;
+		}else if (endpointOrUrl !== null && typeof(endpointOrUrl) === "object") {
+			const { hostname, port, secure } = endpointOrUrl;
+			if (port === undefined || !Number.isInteger(port)) {
+				throw typeError({argKey:"endpointOrUrl.port", mustBe:"an integer port from 1 to 65535", value:port});
+			}
+			if (port < 1 || port > 65535) {
+				throw rangeError({argKey:"endpointOrUrl.port", mustBe:"an integer port from 1 to 65535", value:port});
+			}
+			if (hostname !== undefined && (typeof(hostname) !== "string" || !hostname.trim())) {
+				throw typeError({argKey:"endpointOrUrl.hostname", mustBe:"a non-empty hostname", value:hostname});
+			}
+			const protocol = secure ? "https" : "http";
+			PdfCacher.endpointUrl = `${protocol}://${hostname ?? "localhost"}:${port}`;
+		}else {
+			throw typeError({argKey:"endpointOrUrl", mustBe:"a url string or an endpoint object with a port from 1 to 65535", value:endpointOrUrl});
+		}
+		Logger.package("@rsc-utils/cache-utils").trace("PdfCacher.setEndpoint('%s') = %s", endpointOrUrl, PdfCacher.endpointUrl);
+	}
+
+	public static startServer(port: number, childProcess = false, maxRestarts?: number): AppServer<PdfJson> {
+		const options = { childProcess, entryModule:new URL("./internal/startChildServer.js", import.meta.url), maxRestarts };
+		return AppServer.start("Pdf", port, { bufferHandler:serverHandler }, options);
 	}
 
 	public static readonly DefaultGlobalCachePath = "./cache/pdf";

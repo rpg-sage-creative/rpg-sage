@@ -155,6 +155,7 @@
 		{ "path": "./packages/@rsc-apps/commands" },
 		{ "path": "./packages/@rsc-apps/bot" },
 		{ "path": "./packages/@rsc-apps/map-server" },
+		{ "path": "./packages/@rsc-apps/pdf-server" },
 		{ "path": "./packages/@rsc-apps/pixels-relay-server" },
 
 		// not referenced here:

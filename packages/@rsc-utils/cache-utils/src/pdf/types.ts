@@ -42,3 +42,9 @@ export type PdfJson = {
 	};
 	Pages: PageJson[];
 };
+
+/** Payload accepted by the pdf AppServer: the url of a pdf to parse. */
+export type PdfParsePayload = { url:string };
+
+/** Error envelope returned by the pdf AppServer when a pdf cannot be parsed. */
+export type PdfParseError = { error:string };

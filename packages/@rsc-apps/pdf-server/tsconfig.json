@@ -1,0 +1,16 @@
+{
+	"extends": "../../../tsconfig.json",
+	"compilerOptions": {
+		"composite": true,
+		"outDir": "./build",
+		"rootDir": "./src",
+	},
+	"include": [
+		"./src"
+	],
+	"references": [
+		{ "path": "../../@rsc-utils/cache-utils" },
+		{ "path": "../../@rsc-utils/logger-utils" },
+		{ "path": "../../@rsc-sage/env" },
+	],
+}

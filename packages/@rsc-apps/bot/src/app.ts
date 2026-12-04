@@ -20,10 +20,11 @@ ImageCacher.globalCachePath = getDataRoot("cache", "image");
 
 const services = {
 	"Map": RenderableMap,
+	"Pdf": PdfCacher,
 };
 
 /*
-	By default, maps are rendered in Sage's primary thread.
+	By default, maps and pdfs are processed in Sage's primary thread.
 	We can run them in separate processes using pm2 and services.config.cjs.
 	The --spawnServices flag tells Sage to run those services as child processes of Sage to simplify starting/stopping for testing.
 	They are now spawned as child processes, making them behave closer to stable (where they are completely separate apps).

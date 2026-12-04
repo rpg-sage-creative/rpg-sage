@@ -2,8 +2,9 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { tagLiterals } from "@rsc-tools/dev-scripts";
+import { getJson } from "@rsc-utils/https-utils";
 import { Logger, error } from "@rsc-utils/logger-utils";
-import { beforeAll, afterAll, describe, expect, test } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, test } from "vitest";
 import { PdfCacher, PdfJsonManager } from "../../build/index.js";
 
 function toTestFileUrl(name: string): string {
@@ -108,6 +109,100 @@ describe("pdf", () => {
 				expect(ex).toBeInstanceOf(Error);
 				expect((ex as Error).message).toMatch(/^No Cache to read: \d+$/);
 			});
+
+		});
+
+		describe("PdfCacher endpoints", () => {
+
+			const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
+			const randomPort = () => 20000 + Math.floor(Math.random() * 10000);
+
+			afterEach(() => {
+				PdfCacher.endpointUrl = "";
+			});
+
+			test("a string url is stored verbatim", () => {
+				PdfCacher.setEndpoint("http://x:1");
+				expect(PdfCacher.endpointUrl).toBe("http://x:1");
+			});
+
+			test("a port builds a localhost http url", () => {
+				PdfCacher.setEndpoint({port:8082});
+				expect(PdfCacher.endpointUrl).toBe("http://localhost:8082");
+			});
+
+			test("secure and hostname are honored", () => {
+				PdfCacher.setEndpoint({hostname:"h", port:8443, secure:true});
+				expect(PdfCacher.endpointUrl).toBe("https://h:8443");
+			});
+
+			test("an empty url throws TypeError and keeps the previous endpoint", () => {
+				PdfCacher.setEndpoint("http://keep");
+				expect(() => PdfCacher.setEndpoint("")).toThrow(TypeError);
+				expect(PdfCacher.endpointUrl).toBe("http://keep");
+			});
+
+			test("port 0 throws RangeError and out-of-range ports throw", () => {
+				expect(() => PdfCacher.setEndpoint({port:0})).toThrow(RangeError);
+				expect(() => PdfCacher.setEndpoint({port:99999})).toThrow(RangeError);
+			});
+
+			test("non-integer ports throw TypeError", () => {
+				expect(() => PdfCacher.setEndpoint({port:80.5})).toThrow(TypeError);
+			});
+
+			test("an empty hostname throws TypeError", () => {
+				expect(() => PdfCacher.setEndpoint({hostname:"", port:8082})).toThrow(/endpointOrUrl\.hostname.*non-empty hostname/);
+			});
+
+			test("null endpoints throw TypeError", () => {
+				expect(() => PdfCacher.setEndpoint(null as any)).toThrow(/endpointOrUrl.*url string or an endpoint object/);
+			});
+
+			test("unreachable endpoints fall back to the main thread", async () => {
+				PdfCacher.setEndpoint("http://127.0.0.1:1");
+				const manager = await PdfCacher.createManager(toTestFileUrl("Tjut!.pdf"));
+				expect(manager.json?.Pages?.length).toBe(4);
+			}, 15*1000);
+
+			test("an in-process server parses over http and destroys cleanly", async () => {
+				const port = randomPort();
+				const server = PdfCacher.startServer(port);
+				try {
+					await sleep(50);
+					const json = await getJson<any>(`http://localhost:${port}`, { url:toTestFileUrl("Tjut!.pdf") });
+					expect(json.Pages?.length).toBe(4);
+				}finally {
+					server.destroy();
+				}
+			}, 15*1000);
+
+			test("server-side failures surface the same errors as local parsing", async () => {
+				const port = randomPort();
+				const server = PdfCacher.startServer(port);
+				try {
+					await sleep(50);
+					PdfCacher.setEndpoint(`http://localhost:${port}`);
+					const encryptedPath = join(scratch, "encrypted-endpoint.pdf");
+					writeFileSync(encryptedPath, "%PDF-1.4\ntrailer << /Encrypt 5 0 R >>\n%%EOF");
+					const ex = await PdfCacher.read(`file://${encryptedPath}`).catch(ex => ex);
+					expect((ex as Error).message).toMatch(/Parse blocked: encrypted PDF: \d+$/);
+				}finally {
+					server.destroy();
+				}
+			}, 15*1000);
+
+			test("a payload without a url is rejected with an error envelope", async () => {
+				const port = randomPort();
+				const server = PdfCacher.startServer(port);
+				try {
+					await sleep(50);
+					const body = await getJson<any>(`http://localhost:${port}`, {});
+					expect(body.error).toBe("A pdf url is required.");
+				}finally {
+					server.destroy();
+				}
+			}, 15*1000);
 
 		});
 

@@ -4,3 +4,4 @@ export * from "./collectTextFields.js";
 export * from "./inspectPdf.js";
 export * from "./parsePdf.js";
 export * from "./repairPdf.js";
+export * from "./serverHandler.js";
