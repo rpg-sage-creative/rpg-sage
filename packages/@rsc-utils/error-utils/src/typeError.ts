@@ -7,8 +7,9 @@ type Args = {
 /**
  * A reusable TypeError creator.
  * Ex: throw typeError({ argKey:"count", mustBe:"a number", value });
+ * The hiddenFn arg selects the outermost frame to hide from the stack; it defaults to typeError itself.
  */
-export function typeError(args: Args): TypeError {
+export function typeError(args: Args, hiddenFn: Function = typeError): TypeError {
 	const { argKey, mustBe, value } = args;
 
 	let received: string;
@@ -31,16 +32,6 @@ export function typeError(args: Args): TypeError {
 	const message = `The "${argKey}" argument must be ${mustBe?.trim()}. Received ${received}`;
 
 	const error = new TypeError(message);
-	Error.captureStackTrace(error, typeError);
+	Error.captureStackTrace(error, hiddenFn);
 	return error;
 }
-
-// export class SageTypeError extends TypeError {
-// 	public constructor(args: Args);
-// 	public constructor(argKey: string, mustBe: string, value: unknown);
-// 	public constructor(argKey: string | Args, mustBe?: string, value?: unknown) {
-// 		super(argsToMessage(argKey, mustBe, value));
-// 		Error.captureStackTrace(this, SageTypeError);
-//     this.name = "SageTypeError";
-// 	}
-// }

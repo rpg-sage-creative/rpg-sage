@@ -32,4 +32,11 @@ describe("typeError", () => {
 		expect(error.stack).not.toContain(`at typeError (`);
 	});
 
+	test(`hiddenFn extends the hidden range to the caller's frame`, () => {
+		const outerFn = () => typeError({ argKey:`v`, mustBe:`x`, value:1 }, outerFn);
+		const error = outerFn();
+		expect(error.stack).not.toContain(`at typeError (`);
+		expect(error.stack).not.toContain(`at outerFn (`);
+	});
+
 });

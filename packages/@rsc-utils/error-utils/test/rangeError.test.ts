@@ -28,4 +28,11 @@ describe("rangeError", () => {
 		expect(error.stack).not.toContain(`at rangeError (`);
 	});
 
+	test(`hiddenFn extends the hidden range to the caller's frame`, () => {
+		const outerFn = () => rangeError({ argKey:`v`, mustBe:`x`, value:1 }, outerFn);
+		const error = outerFn();
+		expect(error.stack).not.toContain(`at rangeError (`);
+		expect(error.stack).not.toContain(`at outerFn (`);
+	});
+
 });
