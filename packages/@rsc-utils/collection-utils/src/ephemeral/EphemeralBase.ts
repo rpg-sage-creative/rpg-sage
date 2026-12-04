@@ -1,4 +1,4 @@
-import { rangeError } from "@rsc-utils/error-utils";
+import { integerError } from "@rsc-utils/error-utils";
 
 /**
  * Provides the basic functionality for removing elements on a timer.
@@ -8,11 +8,11 @@ export abstract class EphemeralBase<K, V = K> {
 	protected map: Map<K, { ts:number; value:V; }>;
 
 	public constructor(
-		/** How many milliseconds before a value gets removed. Must be between 1 and Infinity (exclusive). */
+		/** How many milliseconds before a value gets removed. Must be an integer greater than or equal to 2. */
 		public readonly msToLive: number
 	) {
-		if (!Number.isFinite(msToLive) || !(msToLive > 1)) {
-			throw rangeError({ argKey:"msToLive", mustBe:"a finite number greater than 1", value: msToLive });
+		if (!Number.isInteger(msToLive) || msToLive < 2) {
+			throw integerError({ argKey:"msToLive", min:2, value:msToLive });
 		}
 		this.map = new Map();
 	}

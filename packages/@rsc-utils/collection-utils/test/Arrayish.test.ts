@@ -300,14 +300,14 @@ describe("Arrayish", () => {
 			expect(() => Arrayish.from([1, 2, 3, 4, 5]).forBatch(-2, () => {})).toThrow(RangeError);
 		});
 
-		test("(array).forBatch rejects batchSize <= 1, NaN, and ±Infinity — forEach already covers one item per batch", () => {
+		test("(array).forBatch rejects non-integer and below-2 batchSize, NaN, and ±Infinity — forEach already covers one item per batch", () => {
 			const iterator = Arrayish.from([1, 2, 3]);
 			expect(() => iterator.forBatch(1, () => {})).toThrow(RangeError);
-			// sizes that floor to 1 throw too, so full batches stay exactly `size` wide
-			expect(() => iterator.forBatch(1.5, () => {})).toThrow(RangeError);
-			expect(() => iterator.forBatch(NaN, () => {})).toThrow(RangeError);
-			expect(() => iterator.forBatch(Infinity, () => {})).toThrow(RangeError);
-			expect(() => iterator.forBatch(-Infinity, () => {})).toThrow(RangeError);
+			// fractional sizes throw instead of being floored — silent coercion hides caller bugs and confuses debugging sessions
+			expect(() => iterator.forBatch(1.5, () => {})).toThrow(TypeError);
+			expect(() => iterator.forBatch(NaN, () => {})).toThrow(TypeError);
+			expect(() => iterator.forBatch(Infinity, () => {})).toThrow(TypeError);
+			expect(() => iterator.forBatch(-Infinity, () => {})).toThrow(TypeError);
 		});
 
 		test("(array).forBatch with batchSize > length yields a single batch", () => {
@@ -576,17 +576,16 @@ describe("Arrayish", () => {
 			expect(() => Arrayish.from([1, 2, 3]).partition(v => v === 1 ? -1 : 0)).toThrow(RangeError);
 		});
 
-		test(`REPLACES partition QUIRK: a fractional partition index is floored into the bucket below instead of stored under an invisible key`, () => {
-			// old behavior: 0.5 created a hidden "0.5" property invisible to length/iteration/JSON
-			const partitioned = Arrayish.from([1, 2, 3]).partition(v => v === 2 ? 0.5 : 0);
-			expect(partitioned).toStrictEqual([[1, 2, 3]]);
+		test(`REPLACES partition QUIRK: a fractional partition index now throws instead of being floored into the bucket below or stored under an invisible key`, () => {
+			// old behavior: 0.5 created a hidden "0.5" property invisible to length/iteration/JSON; the interim floor version silently moved items between buckets
+			expect(() => Arrayish.from([1, 2, 3]).partition(v => v === 2 ? 0.5 : 0)).toThrow(TypeError);
 		});
 
-		test("(array).partition throws RangeError for NaN and ±Infinity indexes", () => {
+		test("(array).partition throws TypeError for NaN and ±Infinity indexes", () => {
 			const iterator = Arrayish.from([1, 2, 3]);
-			expect(() => iterator.partition(() => NaN)).toThrow(RangeError);
-			expect(() => iterator.partition(() => Infinity)).toThrow(RangeError);
-			expect(() => iterator.partition(() => -Infinity)).toThrow(RangeError);
+			expect(() => iterator.partition(() => NaN)).toThrow(TypeError);
+			expect(() => iterator.partition(() => Infinity)).toThrow(TypeError);
+			expect(() => iterator.partition(() => -Infinity)).toThrow(TypeError);
 		});
 
 		test("(array).partition throws mid-iteration — start() fires but finish() does not (same as predicate exceptions in forEach/filter)", () => {
@@ -922,8 +921,8 @@ describe("Arrayish", () => {
 
 		test("(array).batchSize of 1 throws — use forEach when each item should stand alone", () => {
 			expect(() => Arrayish.from(["a", "b"]).toBatches(1)).toThrow(RangeError);
-			// sizes that floor to 1 throw too, so full batches stay exactly `size` wide
-			expect(() => Arrayish.from(["a", "b"]).toBatches(1.5)).toThrow(RangeError);
+			// fractional sizes throw instead of being floored — silent coercion hides caller bugs and confuses debugging sessions
+			expect(() => Arrayish.from(["a", "b"]).toBatches(1.5)).toThrow(TypeError);
 		});
 
 		test(`REPLACES splitIntoBatches QUIRK: a batchSize <= 0 throws (the old strict-equality quirk put everything in one batch, then <1 yielded nothing)`, () => {
@@ -931,17 +930,16 @@ describe("Arrayish", () => {
 			expect(() => Arrayish.from([1, 2, 3]).toBatches(-1)).toThrow(RangeError);
 		});
 
-		test(`REPLACES splitIntoBatches QUIRK: a fractional batchSize is floored and behaves identically on every path`, () => {
-			const expected = [[1, 2], [3, 4]];
-			expect(Arrayish.from([1, 2, 3, 4]).toBatches(2.5)).toStrictEqual(expected);
-			expect(Arrayish.from(new Set([1, 2, 3, 4])).toBatches(2.5)).toStrictEqual(expected);
+		test(`REPLACES splitIntoBatches QUIRK: a fractional batchSize now throws instead of being floored on every path`, () => {
+			expect(() => Arrayish.from([1, 2, 3, 4]).toBatches(2.5)).toThrow(TypeError);
+			expect(() => Arrayish.from(new Set([1, 2, 3, 4])).toBatches(2.5)).toThrow(TypeError);
 		});
 
 		test("(array).NaN and ±Infinity batchSize throw", () => {
 			const iterator = Arrayish.from([1, 2, 3]);
-			expect(() => iterator.toBatches(NaN)).toThrow(RangeError);
-			expect(() => iterator.toBatches(Infinity)).toThrow(RangeError);
-			expect(() => iterator.toBatches(-Infinity)).toThrow(RangeError);
+			expect(() => iterator.toBatches(NaN)).toThrow(TypeError);
+			expect(() => iterator.toBatches(Infinity)).toThrow(TypeError);
+			expect(() => iterator.toBatches(-Infinity)).toThrow(TypeError);
 		});
 
 		test("(array).toBatchIterator validates eagerly — before any .next()", () => {

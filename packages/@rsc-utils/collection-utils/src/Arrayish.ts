@@ -1,4 +1,4 @@
-import { rangeError } from "@rsc-utils/error-utils";
+import { integerError } from "@rsc-utils/error-utils";
 import type { Awaitable, OrUndefined } from "@rsc-utils/type-utils";
 import type { SetLike } from "./types.js";
 
@@ -213,19 +213,16 @@ abstract class ArrayishBase<T, U extends IterableLike<T>> {
 	/**
 	 * Yields nested Arrays of at most batchSize items each, slicing only the current batch when that iteration is requested.
 	 * Sets are consumed a batch at a time from their iterator instead of being converted up front.
-	 * A fractional batchSize is floored so every full batch holds exactly that many items.
-	 * Throws a RangeError unless the floored size is finite and greater than 1 — for one item per batch, use forEach.
+	 * Throws a TypeError when batchSize is not an integer (fractional values, NaN, and ±Infinity included) and a RangeError when it is below 2 — for one item per batch, use forEach.
 	 * Validation runs eagerly, before the first .next().
 	 */
 	public toBatchIterator(batchSize: number): Generator<T[]> {
-		// floor so fractional sizes behave the same on every path (slice truncates indexes anyway and strict equality would never match)
-		const size = Math.floor(batchSize);
-
-		if (!Number.isFinite(size) || !(size > 1)) {
-			throw rangeError({ argKey:"batchSize", mustBe:"a finite number greater than 1", value: batchSize });
+		// throw if batchSize isn't valid
+		if (!Number.isInteger(batchSize) || batchSize < 2) {
+			throw integerError({ argKey:"batchSize", min:2, value:batchSize });
 		}
 
-		return this.#iterateBatches(size);
+		return this.#iterateBatches(batchSize);
 	}
 
 	*#iterateBatches(validSize: number): Generator<T[]> {
@@ -254,7 +251,7 @@ abstract class ArrayishBase<T, U extends IterableLike<T>> {
 
 	/**
 	 * Partitions the values into nested Arrays of at most batchSize items each.
-	 * A fractional batchSize is floored; see .toBatchIterator() for the full contract, including its RangeError on invalid sizes.
+	 * See .toBatchIterator() for the full contract, including its TypeError or RangeError on invalid sizes.
 	 */
 	public toBatches(batchSize: number): T[][] {
 		return [...this.toBatchIterator(batchSize)];
@@ -355,7 +352,7 @@ export class Arrayish<T, U extends IterableLike<T> = IterableLike<T>> extends Ar
 
 	/**
 	 * Like forEach, but in batches.
-	 * Throws a RangeError for an invalid batchSize before any events fire; see .toBatchIterator().
+	 * Throws a TypeError or RangeError for an invalid batchSize before any events fire; see .toBatchIterator().
 	 * Iterates live via .toBatchIterator() — mutating the iterableLike from the callback affects the remaining batches.
 	 */
 	public forBatch(
@@ -453,8 +450,7 @@ export class Arrayish<T, U extends IterableLike<T> = IterableLike<T>> extends Ar
 
 	/**
 	 * Partitions the values into nested Arrays based on the partitionfn.
-	 * A fractional partition index is floored so buckets stay real array indexes, like batchSize elsewhere.
-	 * Throws a RangeError unless the returned value is finite and greater than or equal to 0; the throw happens mid-iteration (start() without finish()), as with predicate exceptions in .forEach/.filter.
+	 * Throws a TypeError when the returned index is not an integer (fractional values, NaN, and ±Infinity included) and a RangeError when it is below 0; the throw happens mid-iteration (start() without finish()), as with predicate exceptions in .forEach/.filter.
 	 */
 	public partition(
 		partitionfn: (value: T, index: number, arrayLike: U) => number,
@@ -468,14 +464,12 @@ export class Arrayish<T, U extends IterableLike<T> = IterableLike<T>> extends Ar
 		// start at -1 and use ++index
 		let index = -1;
 		for (const value of this) {
-			const returnedIndex = partitionfn.call(thisArg, value, ++index, iterableLike);
+			const partIndex = partitionfn.call(thisArg, value, ++index, iterableLike);
 
-			if (!Number.isFinite(returnedIndex) || returnedIndex < 0) {
-				throw rangeError({ argKey:"partition index", mustBe:"a finite number greater than or equal to 0", value: returnedIndex });
+			// throw if partitionfn doesn't return a valid index
+			if (!Number.isInteger(partIndex) || partIndex < 0) {
+				throw integerError({ argKey:"partition index", min:0, value:partIndex });
 			}
-
-			// floor so fractional returns land in a real bucket instead of creating invisible non-index properties
-			const partIndex = Math.floor(returnedIndex);
 
 			if (!partitioned[partIndex]) {
 				partitioned[partIndex] = [];
@@ -597,7 +591,7 @@ class Async<T, U extends IterableLike<T> = IterableLike<T>> extends ArrayishBase
 
 	/**
 	 * Batch iteration, like forEach, but in batches.
-	 * Rejects with a RangeError for an invalid batchSize before any events fire; see .toBatchIterator().
+	 * Rejects with a TypeError or RangeError for an invalid batchSize before any events fire; see .toBatchIterator().
 	 * Iterates live via .toBatchIterator() — mutating the iterableLike from the callback affects the remaining batches.
 	 */
 	public async forBatch(

@@ -5,25 +5,26 @@ describe("EphemeralMap", () => {
 
 	describe("constructor validation (EphemeralBase)", () => {
 
-		test(`msToLive at or below 1 throws RangeError via error-utils rangeError()`, () => {
+		test(`msToLive below 2 throws RangeError via error-utils integerError()`, () => {
 			expect(() => new EphemeralMap(0)).toThrow(RangeError);
-			// the message comes from @rsc-utils/error-utils rangeError({ argKey, mustBe, value }) and interpolates the received value
-			expect(() => new EphemeralMap(0)).toThrow('The "msToLive" argument must be a finite number greater than 1. Received 0');
-			expect(() => new EphemeralMap(-5)).toThrow('The "msToLive" argument must be a finite number greater than 1. Received -5');
+			// the message comes from @rsc-utils/error-utils integerError({ argKey, min, value }) and interpolates the received value
+			expect(() => new EphemeralMap(0)).toThrow('The "msToLive" argument must be an integer greater than or equal to 2. Received 0');
+			expect(() => new EphemeralMap(-5)).toThrow('The "msToLive" argument must be an integer greater than or equal to 2. Received -5');
 		});
 
-		test(`msToLive of exactly 1 THROWS — the guard rejects everything at or below 1, so the message is honest (changed 2026-11-23; it used to accept 1)`, () => {
-			expect(() => new EphemeralMap(1)).toThrow('The "msToLive" argument must be a finite number greater than 1. Received 1');
+		test(`msToLive of exactly 1 THROWS — the guard rejects everything below 2, so the message is honest (changed 2026-11-23; it used to accept 1)`, () => {
+			expect(() => new EphemeralMap(1)).toThrow('The "msToLive" argument must be an integer greater than or equal to 2. Received 1');
 		});
 
-		test(`NaN throws via the Number.isFinite gate (the old guard needed a (msToLive || 0) coercion trick for this)`, () => {
-			expect(() => new EphemeralMap(Number.NaN)).toThrow(RangeError);
-			expect(() => new EphemeralMap(Number.NaN)).toThrow("Received NaN");
+		test(`NaN throws TypeError via the Number.isInteger gate (the old guard needed a (msToLive || 0) coercion trick for this)`, () => {
+			expect(() => new EphemeralMap(Number.NaN)).toThrow(TypeError);
+			expect(() => new EphemeralMap(Number.NaN)).toThrow('The "msToLive" argument must be an integer greater than or equal to 2. Received type number (NaN)');
 		});
 
-		test(`Infinity THROWS — an ephemeral collection whose data never expires defeats the entire point of the class (guard tightened 2026-11-23; it used to be accepted)`, () => {
-			expect(() => new EphemeralMap(Infinity)).toThrow(RangeError);
-			expect(() => new EphemeralMap(-Infinity)).toThrow('The "msToLive" argument must be a finite number greater than 1. Received -Infinity');
+		test(`Infinity and fractional msToLive THROW TypeError — an ephemeral collection whose data never expires defeats the entire point of the class (guard tightened 2026-11-23; Infinity used to be accepted)`, () => {
+			expect(() => new EphemeralMap(Infinity)).toThrow(TypeError);
+			expect(() => new EphemeralMap(-Infinity)).toThrow('The "msToLive" argument must be an integer greater than or equal to 2. Received type number (-Infinity)');
+			expect(() => new EphemeralMap(150.5)).toThrow('The "msToLive" argument must be an integer greater than or equal to 2. Received type number (150.5)');
 		});
 
 		test(`a valid ttl is stored on the readonly msToLive property`, () => {
