@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { tagLiterals } from "@rsc-tools/dev-scripts";
@@ -68,12 +68,33 @@ describe("pdf", () => {
 				expect(manager!.isChecked("Ale_1")).toBe(true);
 			}, 15*1000);
 
-			test("PdfCacher.read rejects when the parser stalls", async () => {
-				// Tjut!.pdf trips a "Bad encoding in flate stream" error inside pdf2json and goes silent;
-				// the inactivity timer settles it with a typed Error instead of the old raw "TIMEOUT" string.
-				const ex = await PdfCacher.read(toTestFileUrl("Tjut!.pdf")).catch(ex => ex);
+			test("PdfCacher.read repairs corrupt fixtures and parses them", async () => {
+				// Tjut!.pdf carries truncated widget-appearance streams that kill pdf2json silently (the inflate
+				// error escapes an uncaught .then callback, so neither dataReady nor dataError ever fires).
+				// Inspection neutralizes them before caching; the document then parses with its data intact.
+				const manager = await PdfCacher.createManager(toTestFileUrl("Tjut!.pdf"));
+				expect(manager.json?.Pages?.length).toBe(4);
+				expect(manager.fields.isEmpty).toBe(false);
+			}, 15*1000);
+
+			test("PdfCacher.read repairs through xref streams and compressed annotation dicts", async () => {
+				// Nitrobytev2.pdf is PDF 1.5+: xref streams, and its /AP dicts hide inside ObjStm object
+				// streams. Detection still finds and neutralizes the appearance damage.
+				const manager = await PdfCacher.createManager(toTestFileUrl("Nitrobytev2.pdf"));
+				expect(manager.json?.Pages?.length).toBe(2);
+			}, 15*1000);
+
+			test("PdfCacher.readFields repairs corrupt fixtures", async () => {
+				const fields = await PdfCacher.readFields(toTestFileUrl("Tjut!.pdf"));
+				expect(fields?.isEmpty).toBe(false);
+			}, 15*1000);
+
+			test("PdfCacher.read blocks encrypted documents it cannot repair", async () => {
+				const encryptedPath = join(scratch, "encrypted.pdf");
+				writeFileSync(encryptedPath, "%PDF-1.4\ntrailer << /Encrypt 5 0 R >>\n%%EOF");
+				const ex = await PdfCacher.read(`file://${encryptedPath}`).catch(ex => ex);
 				expect(ex).toBeInstanceOf(Error);
-				expect((ex as Error).message).toMatch(/timed out after 2000ms without parser events/);
+				expect((ex as Error).message).toMatch(/^Parse blocked: encrypted PDF: \d+$/);
 			}, 15*1000);
 
 			test("static conveniences resolve to undefined for a missing url", async () => {

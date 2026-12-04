@@ -6,9 +6,10 @@ import { format } from "node:path";
 import { PdfJsonFieldManager, type PdfJsonFieldTransmuter } from "./PdfJsonFieldManager.js";
 import { PdfJsonManager } from "./PdfJsonManager.js";
 import { parsePdf } from "./internal/parsePdf.js";
+import { repairPdf, type PdfRepair } from "./internal/repairPdf.js";
 import type { CheckField, Field, PdfJson, TextField } from "./types.js";
 
-/** Copies a pdf from the given url to a local file before trying to read it. */
+/** Copies a pdf from the given url to a local file, repairing corrupt streams when possible, before trying to read it. */
 export class PdfCacher {
 
 	/** The local file id. */
@@ -27,25 +28,85 @@ export class PdfCacher {
 		});
 	}
 
-	/** Reads from the url and writes the local file. */
-	private async setCache(): Promise<boolean> {
-		const buffer = await getBuffer(this.url).catch(noop);
-		if (buffer) {
-			return writeFile(this.cachedPdfPath, buffer, { makeDir:true }).catch(() => false);
+	/** Reads from the url, repairs what inspection can fix, and writes the local file; returns both byte sets. */
+	private async cache(): Promise<{ original:Buffer; cached:Buffer }> {
+		const original = await getBuffer(this.url).catch(noop);
+		if (!original) {
+			return Promise.reject(new Error(`No Cache to read: ${this.id}`));
 		}
-		return false;
+
+		const cached = this.prepare(original);
+		const written = await writeFile(this.cachedPdfPath, cached, { makeDir:true }).catch(() => false);
+		if (!written) {
+			return Promise.reject(new Error(`No Cache to read: ${this.id}`));
+		}
+
+		return { original, cached };
+	}
+
+	/**
+	 * Pre-parse detection and correction: encrypted documents are blocked outright, and repairable corrupt
+	 * streams (annotation appearances, page content, form xobjects) are neutralized before the file is ever
+	 * cached. Inspection surprises are swallowed: detection must never break a parse it would otherwise have allowed.
+	 */
+	private prepare(buffer: Buffer): Buffer {
+		let repair: Optional<PdfRepair>;
+		try {
+			repair = repairPdf(buffer);
+		} catch {
+			return buffer;
+		}
+
+		if (repair.encrypted) {
+			throw new Error(`Parse blocked: encrypted PDF: ${this.id}`);
+		}
+
+		return repair.buffer;
+	}
+
+	/**
+	 * During-parse detection: when the bundled decoder fails or stalls anyway - damage deeper than the xref
+	 * chain hid from pre-parse inspection - re-inspect with a deep scan and retry once against the additionally
+	 * neutralized bytes. A stall or "Bad encoding" error with nothing new to fix surfaces unchanged; a failed
+	 * retry names the repair count and carries the parse error as its cause.
+	 */
+	private async recovered<T>(original: Buffer, cached: Buffer, run: () => Promise<T>): Promise<T> {
+		let ex: unknown;
+		try {
+			return await run();
+		} catch (first) {
+			ex = first;
+		}
+
+		let repair: Optional<PdfRepair>;
+		try {
+			repair = repairPdf(original, { scanAll:true });
+		} catch {
+			throw ex;
+		}
+
+		if (!repair.fixed.length || repair.buffer.equals(cached)) {
+			throw ex;
+		}
+
+		const written = await writeFile(this.cachedPdfPath, repair.buffer, { makeDir:true }).catch(() => false);
+		if (!written) {
+			throw ex;
+		}
+
+		try {
+			return await run();
+		} catch (retryEx) {
+			throw new Error(`Parse failed after repairing ${repair.fixed.length} stream(s): ${this.id}`, { cause:retryEx });
+		}
 	}
 
 	/** Reads the local file and returns the JSON returned by PDFParser. */
 	public async read<T>(): Promise<T> {
-		const cached = await this.setCache();
-		if (!cached) {
-			return Promise.reject(new Error(`No Cache to read: ${this.id}`));
-		}
+		const { original, cached } = await this.cache();
 
 		try {
-			const { json } = await parsePdf(this.cachedPdfPath);
-			return json;
+			return await this.recovered<T>(original, cached, async () => (await parsePdf(this.cachedPdfPath)).json as T);
 		}finally {
 			await this.removeCache();
 		}
@@ -53,27 +114,26 @@ export class PdfCacher {
 
 	/** Reads the local file and returns the Fields returned by PDFParser. */
 	public async readFields(): Promise<Field[]> {
-		const cached = await this.setCache();
-		if (!cached) {
-			return Promise.reject(new Error(`No Cache to read: ${this.id}`));
-		}
+		const { original, cached } = await this.cache();
 
 		try {
-			const { parser } = await parsePdf(this.cachedPdfPath);
-			const fieldData = parser.getAllFieldData() ?? [];
-			return fieldData.map(data => {
-				switch(data.type) {
-					case "box":
-						return { name:data.id, checked:data.value } as CheckField;
-					case "radio":
-						return { name:data.value, checked:true } as CheckField;
-					case "date":
-					case "link":
-					case "signature":
-					case "alpha":
-					default:
-						return { name:data.id, value:data.value } as TextField;
-				}
+			return await this.recovered<Field[]>(original, cached, async () => {
+				const { parser } = await parsePdf(this.cachedPdfPath);
+				const fieldData = parser.getAllFieldData() ?? [];
+				return fieldData.map(data => {
+					switch(data.type) {
+						case "box":
+							return { name:data.id, checked:data.value } as CheckField;
+						case "radio":
+							return { name:data.value, checked:true } as CheckField;
+						case "date":
+						case "link":
+						case "signature":
+						case "alpha":
+						default:
+							return { name:data.id, value:data.value } as TextField;
+					}
+				});
 			});
 		}finally {
 			await this.removeCache();
