@@ -171,12 +171,13 @@ describe("RenderableMap.render", () => {
 		expect(Date.now() - started).toBeLessThan(5000);
 	});
 
-	test("QUIRK: localhost endpoints surface fetch failures as null, not ECONNREFUSED", async() => {
+	test("localhost endpoints are detected as down and fall back to local rendering", async() => {
 		RenderableMap.setEndpoint("http://localhost:1");
-		expect(await new GoodMap().render()).toBeNull();
+		const buffer = await new GoodMap().render();
+		expect(Buffer.isBuffer(buffer)).toBe(true); // classifyError sees the connect failure, so the cascade renders in-process
 	});
 
-	test("QUIRK: a malformed endpoint is not ECONNREFUSED, so the response becomes null", async() => {
+	test("QUIRK: a malformed endpoint is not a connection failure, so the response becomes null", async() => {
 		RenderableMap.setEndpoint("not-a-url");
 		expect(await new GoodMap().render()).toBeNull();
 	});

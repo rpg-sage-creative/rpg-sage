@@ -1,4 +1,4 @@
-import { AppServer, getJson, type AppServerEndpoint } from "@rsc-utils/https-utils";
+import { AppServer, classifyError, getJson, type AppServerEndpoint } from "@rsc-utils/https-utils";
 import { integerError, typeError } from "@rsc-utils/error-utils";
 import { errorReturnUndefined, Logger } from "@rsc-utils/logger-utils";
 import type { Awaitable } from "@rsc-utils/type-utils";
@@ -11,7 +11,7 @@ import type { GameMap, GameMapBackgroundImage, GameMapData, GameMapLayer, MapRen
  * Returns null for any other error.
  */
 function catchBufferFetch(err: any): false | null {
-	if (String(err).includes("ECONNREFUSED")) {
+	if (classifyError(err).kind === "connect") {
 		Logger.package("@rsc-sage/map").warn(`MapServer down.`);
 		return false;
 	}else {

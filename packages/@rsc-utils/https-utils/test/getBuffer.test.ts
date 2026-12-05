@@ -1,8 +1,9 @@
 import { createServer } from "node:http";
-import type { AddressInfo } from "node:net";
+import type { IncomingMessage, ServerResponse } from "node:http";
+import type { AddressInfo, Socket } from "node:net";
 import { tagLiterals } from "@rsc-tools/dev-scripts";
 import { describe, expect, test } from "vitest";
-import { getBuffer } from "../build/index.js";
+import { classifyError, getBuffer, HttpError } from "../build/index.js";
 
 describe("https", () => {
 	describe("getBuffer", () => {
@@ -21,25 +22,114 @@ describe("https", () => {
 			expect(buffer.byteLength).toBe(21413);
 		});
 
-		describe("retries", () => {
+		type Handler = (req: IncomingMessage, res: ServerResponse, attempt: number) => void;
 
-			/** Destroys the socket for the first `failures` requests - transport-level failures, like a transient network error. */
-			const flaky = (failures: number, body?: Buffer) => {
-				let requests = 0;
-				const server = createServer((req, res) => {
-					requests++;
-					if (requests <= failures) {
-						req.destroy();
-						return;
-					}
-					res.writeHead(200);
-					res.end(body ?? Buffer.from("payload"));
+		/** A local http server with socket cleanup so hung responses can't wedge close(). */
+		const serve = (handler: Handler) => {
+			let requests = 0;
+			const sockets = new Set<Socket>();
+			const server = createServer((req, res) => {
+				handler(req, res, ++requests);
+			});
+			server.on("connection", socket => {
+				sockets.add(socket);
+				socket.once("close", () => sockets.delete(socket));
+			});
+			server.listen(0);
+			const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/x`;
+			const close = () => new Promise<void>(resolve => {
+				sockets.forEach(socket => socket.destroy());
+				server.close(() => resolve());
+			});
+			return { url, requests:() => requests, close };
+		};
+
+		/** Destroys the socket for the first `failures` requests - transport-level failures, like a transient network error. */
+		const flaky = (failures: number, body?: Buffer) => serve((req, res, attempt) => {
+			if (attempt <= failures) {
+				req.destroy();
+				return;
+			}
+			res.writeHead(200);
+			res.end(body ?? Buffer.from("payload"));
+		});
+
+		describe("status gate", () => {
+			test("a non-2xx response rejects with the status code and a body snippet", async () => {
+				const server = serve((_req, res) => {
+					res.writeHead(404, { "Content-Type":"text/plain" });
+					res.end("not found");
 				});
-				server.listen(0);
-				const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/x`;
-				const close = () => new Promise<void>(resolve => server.close(() => resolve()));
-				return { url, requests:() => requests, close };
-			};
+				try {
+					const ex = await getBuffer(server.url).catch(ex => ex);
+					expect(ex).toBeInstanceOf(HttpError);
+					expect((ex as HttpError).statusCode).toBe(404);
+					expect((ex as HttpError).bodySnippet).toBe("not found");
+					expect(classifyError(ex).kind).toBe("status");
+					expect(String(ex)).toMatch(/HTTP 404/);
+				}finally {
+					await server.close();
+				}
+			});
+
+			test("expectedStatus admits error pages on purpose", async () => {
+				const server = serve((_req, res) => {
+					res.writeHead(404);
+					res.end("not found");
+				});
+				try {
+					const buffer = await getBuffer(server.url, { expectedStatus:[404] });
+					expect(buffer.toString()).toBe("not found");
+				}finally {
+					await server.close();
+				}
+			});
+
+			test("a 204 resolves as an empty buffer", async () => {
+				const server = serve((_req, res) => {
+					res.writeHead(204);
+					res.end();
+				});
+				try {
+					const buffer = await getBuffer(server.url);
+					expect(buffer.byteLength).toBe(0);
+				}finally {
+					await server.close();
+				}
+			});
+
+			test("Retry-After surfaces as retryAfterMs on the status error", async () => {
+				const server = serve((_req, res) => {
+					res.writeHead(429, { "Retry-After":"5" });
+					res.end("slow down");
+				});
+				try {
+					const ex = await getBuffer(server.url).catch(ex => ex);
+					expect((ex as HttpError).statusCode).toBe(429);
+					expect((ex as HttpError).retryAfterMs).toBe(5000);
+				}finally {
+					await server.close();
+				}
+			});
+
+			test("a mid-body disconnect rejects as a disconnect", async () => {
+				const server = serve((_req, res) => {
+					res.writeHead(200);
+					res.write("abc");
+					setTimeout(() => res.socket?.destroy(), 5); // dies mid-body without a proper end
+				});
+				try {
+					const ex = await getBuffer(server.url).catch(ex => ex);
+					expect(ex).toBeInstanceOf(HttpError);
+					expect(classifyError(ex).kind).toBe("disconnect");
+				}finally {
+					await server.close();
+				}
+			});
+
+		});
+
+		describe("retries", () => {
 
 			test("a transient failure succeeds on a single retry", async () => {
 				const flakyServer = flaky(1);
@@ -74,7 +164,7 @@ describe("https", () => {
 				}
 			});
 
-			test("exhausted retries rethrow the last transport error", async () => {
+			test("exhausted retries rethrow the first transport error", async () => {
 				const flakyServer = flaky(5);
 				try {
 					const ex = await getBuffer(flakyServer.url, { retries:{ max:2 } }).catch(ex => ex);
@@ -85,11 +175,13 @@ describe("https", () => {
 				}
 			});
 
-			test("an empty response is retried and surfaces No Buffer after exhaustion", async () => {
+			test("an empty response is retried and surfaces an empty-buffer error after exhaustion", async () => {
 				const flakyServer = flaky(0, Buffer.alloc(0));
 				try {
 					const ex = await getBuffer(flakyServer.url, { retries:{ max:1 } }).catch(ex => ex);
-					expect((ex as Error).message).toMatch(/^No Buffer after 2 attempts: .*empty buffer$/);
+					expect(ex).toBeInstanceOf(HttpError);
+					expect((ex as Error).message).toMatch(/empty buffer/);
+					expect(classifyError(ex).kind).toBe("empty");
 					expect(flakyServer.requests()).toBe(2);
 				}finally {
 					await flakyServer.close();
@@ -102,6 +194,80 @@ describe("https", () => {
 					const buffer = await getBuffer(flakyServer.url, { postData:{ a:1 }, retries:{ max:1 } });
 					expect(buffer.toString()).toBe("payload");
 					expect(flakyServer.requests()).toBe(2); // the payload was re-sent, not consumed
+				}finally {
+					await flakyServer.close();
+				}
+			});
+
+			test("post failures after the server saw the request are not retried", async () => {
+				const flakyServer = serve((_req, res) => {
+					res.writeHead(200);
+					res.write("partial");
+					setTimeout(() => res.socket?.destroy(), 5); // dies mid-body, after the request landed
+				});
+				try {
+					const ex = await getBuffer(flakyServer.url, { postData:{ a:1 }, retries:{ max:2 } }).catch(ex => ex);
+					expect(classifyError(ex).kind).toBe("disconnect");
+					expect(flakyServer.requests()).toBe(1); // never re-sent: the server may have processed it
+				}finally {
+					await flakyServer.close();
+				}
+			});
+
+			test("status rejections are never retried unless listed", async () => {
+				const flakyServer = serve((_req, res) => {
+					res.writeHead(503);
+					res.end("unavailable");
+				});
+				try {
+					const ex = await getBuffer(flakyServer.url, { retries:{ max:2 } }).catch(ex => ex);
+					expect((ex as HttpError).statusCode).toBe(503);
+					expect(flakyServer.requests()).toBe(1);
+				}finally {
+					await flakyServer.close();
+				}
+			});
+
+			test("listed status codes are retried and honor Retry-After", async () => {
+				const flakyServer = serve((_req, res, attempt) => {
+					if (attempt === 1) {
+						res.writeHead(503, { "Retry-After":"0" });
+						res.end("unavailable");
+						return;
+					}
+					res.writeHead(200);
+					res.end("payload");
+				});
+				try {
+					const buffer = await getBuffer(flakyServer.url, { retries:{ max:1, statusCodes:[503] } });
+					expect(buffer.toString()).toBe("payload");
+					expect(flakyServer.requests()).toBe(2);
+				}finally {
+					await flakyServer.close();
+				}
+			});
+
+			test("disconnect false disables transport retries", async () => {
+				const flakyServer = flaky(5);
+				try {
+					const ex = await getBuffer(flakyServer.url, { retries:{ max:2, disconnect:false } }).catch(ex => ex);
+					expect(String(ex)).toMatch(/socket hang up|ECONNRESET/);
+					expect(flakyServer.requests()).toBe(1); // the flag short-circuits before any retry
+				}finally {
+					await flakyServer.close();
+				}
+			});
+
+			test("base and deadline must be non-negative integers", async () => {
+				const flakyServer = flaky(5);
+				try {
+					for (const [retries, kind] of [[{ max:1, base:-1 }, RangeError], [{ max:1, deadline:-5 }, RangeError], [{ max:1, base:80.5 }, TypeError]] as const) {
+						const ex = await getBuffer(flakyServer.url, { retries }).catch(ex => ex);
+						expect(ex).toBeInstanceOf(kind);
+						const argKey = "base" in retries ? "base" : "deadline";
+						expect(String(ex)).toMatch(new RegExp(`options\\.retries\\.${argKey}.*integer greater than or equal to 0`));
+					}
+					expect(flakyServer.requests()).toBe(0); // validation happens before any request is made
 				}finally {
 					await flakyServer.close();
 				}
@@ -130,6 +296,48 @@ describe("https", () => {
 					expect(flakyServer.requests()).toBe(0);
 				}finally {
 					await flakyServer.close();
+				}
+			});
+
+		});
+
+		describe("cancellation and deadlines", () => {
+
+			test("an aborted fetch rejects with AbortError and is never retried", async () => {
+				const hungServer = serve(() => void(0)); // never responds
+				const controller = new AbortController();
+				try {
+					setTimeout(() => controller.abort(), 10);
+					const ex = await getBuffer(hungServer.url, { retries:{ max:2 }, signal:controller.signal }).catch(ex => ex);
+					expect((ex as Error).name).toBe("AbortError");
+					expect(classifyError(ex).kind).toBe("abort");
+					expect(hungServer.requests()).toBe(1);
+				}finally {
+					await hungServer.close();
+				}
+			});
+
+			test("an already-aborted signal rejects before any request", async () => {
+				const hungServer = serve(() => void(0));
+				const controller = new AbortController();
+				controller.abort();
+				try {
+					const ex = await getBuffer(hungServer.url, { signal:controller.signal }).catch(ex => ex);
+					expect((ex as Error).name).toBe("AbortError");
+					expect(hungServer.requests()).toBe(0);
+				}finally {
+					await hungServer.close();
+				}
+			});
+
+			test("a deadline rejects a hung attempt", async () => {
+				const hungServer = serve(() => void(0)); // never responds; inactivity timeouts would never fire
+				try {
+					const ex = await getBuffer(hungServer.url, { deadline:50 }).catch(ex => ex);
+					expect(String(ex)).toMatch(/request deadline exceeded/);
+					expect(classifyError(ex).kind).toBe("timeout");
+				}finally {
+					await hungServer.close();
 				}
 			});
 

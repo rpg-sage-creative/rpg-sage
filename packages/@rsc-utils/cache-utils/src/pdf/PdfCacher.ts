@@ -1,6 +1,6 @@
 import { integerError, typeError } from "@rsc-utils/error-utils";
 import { deleteFile, writeFile } from "@rsc-utils/fs-utils";
-import { AppServer, getBuffer, getJson, type AppServerEndpoint } from "@rsc-utils/https-utils";
+import { AppServer, classifyError, getBuffer, getJson, type AppServerEndpoint } from "@rsc-utils/https-utils";
 import { generateSnowflake, type Snowflake } from "@rsc-utils/id-utils";
 import { Logger } from "@rsc-utils/logger-utils";
 import { noop, type Optional } from "@rsc-utils/type-utils";
@@ -17,7 +17,7 @@ import type { PdfJson, PdfParseError, CheckField, Field, TextField } from "./typ
  * Returns false so parsing falls back to this process; the server is unreachable, not refusing.
  */
 function catchBufferFetch(err: any): false {
-	if (String(err).includes("ECONNREFUSED")) {
+	if (classifyError(err).kind === "connect") {
 		Logger.package("@rsc-utils/cache-utils").warn(`PdfServer down.`);
 	}else {
 		Logger.package("@rsc-utils/cache-utils").error(`PdfServer error:`, err);
@@ -34,7 +34,7 @@ async function readPdfData<U>(url: string): Promise<U> {
 	const endpointUrl = PdfCacher.endpointUrl;
 	if (endpointUrl) {
 		Logger.package("@rsc-utils/cache-utils").trace(`Parsing Pdf via AppServer.`);
-		const response = await getJson<PdfJson | PdfParseError>(endpointUrl, { postData:{ url } }).catch(catchBufferFetch);
+		const response = await getJson<PdfJson | PdfParseError>(endpointUrl, { expectedStatus:[200,400,500], postData:{ url } }).catch(catchBufferFetch);
 		if (response !== false) {
 			if ("error" in response) {
 				throw new Error(response.error);

@@ -200,7 +200,7 @@ describe("pdf", () => {
 				const server = PdfCacher.startServer(port);
 				try {
 					await sleep(50);
-					const body = await getJson<any>(`http://localhost:${port}`, { postData:{} });
+					const body = await getJson<any>(`http://localhost:${port}`, { expectedStatus:[400], postData:{} });
 					expect(body.error).toBe("A pdf url is required.");
 				}finally {
 					server.destroy();
