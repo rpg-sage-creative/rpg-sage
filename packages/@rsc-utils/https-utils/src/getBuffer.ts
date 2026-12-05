@@ -1,4 +1,4 @@
-import { typeError } from "@rsc-utils/error-utils";
+import { integerError, typeError } from "@rsc-utils/error-utils";
 import { fileExists, readFile } from "@rsc-utils/fs-utils";
 import { encodeJson } from "@rsc-utils/json-utils";
 import type { ProgressTracker } from "@rsc-utils/progress-utils";
@@ -14,31 +14,37 @@ import { getLogger } from "./internal/getLogger.js";
 type Response = IncomingMessage | (IncomingMessage & FollowResponse);
 type Stream = IncomingMessage | (IncomingMessage & FollowResponse) | Gunzip;
 
-export type GetBufferOpts = {
+export type GetBufferRetries = {
+	/** maximum number of additional attempts after the first failure; must be a non-negative integer */
+	max: number;
+	/** @reserved retry on transport disconnects (e.g., ECONNRESET); not yet evaluated */
+	disconnect?: boolean;
+	/** @reserved retry on these response codes; not yet evaluated */
+	statusCodes?: number[];
+};
+
+export type GetBufferOptions = {
 	/** defaults to true */
 	followRedirects?: boolean;
 	headers?: Record<string, string>;
 	/** defaults to false */
 	logPercent?: boolean;
+	/** when set, the value is stringified and a POST is sent instead of a GET */
+	postData?: unknown;
 	progressTracker?: ProgressTracker;
+	/** retry failed fetches: attempts that reject or resolve with no/empty buffer are retried up to retries.max additional times */
+	retries?: GetBufferRetries;
 	/** milliseconds; defaults to no timeout */
 	timeout?: number;
 };
 
 /**
+ * @internal a single fetch attempt; use getBuffer for the public, retry-aware entry point.
  * You can pass in a fully formed url or leave off the protocol and allow it to prepend "https://".
  * If you pass in a url with "http://" it will downgrade to use http protocol instead of https.
+ * Sending opts.postData will stringify the value and then do a POST instead of a GET.
 */
-export function getBuffer(url: string): Promise<Buffer>;
-
-/**
- * You can pass in a fully formed url or leave off the protocol and allow it to prepend "https://".
- * If you pass in a url with "http://" it will downgrade to use http protocol instead of https.
- * Sending postData will stringify the value and then do a POST instead of a GET.
-*/
-export function getBuffer<T = any>(url: string, postData: T, opts?: GetBufferOpts): Promise<Buffer>;
-
-export function getBuffer<T = any>(url: string, postData?: T, opts?: GetBufferOpts): Promise<Buffer> {
+function _getBuffer(url: string, opts?: GetBufferOptions): Promise<Buffer> {
 	if (typeof(url) !== "string") {
 		return Promise.reject(typeError({ argKey:"url", mustBe:"a valid url string", value:url }));
 	}
@@ -109,6 +115,7 @@ export function getBuffer<T = any>(url: string, postData?: T, opts?: GetBufferOp
 
 	try {
 
+		const postData = opts?.postData;
 		const protocol = getProtocol(url, opts?.followRedirects as false);
 		const payload = postData ? Buffer.from(encodeJson(postData), "utf8") : null;
 		const options = payload ? {
@@ -157,6 +164,57 @@ export function getBuffer<T = any>(url: string, postData?: T, opts?: GetBufferOp
 	}
 
 	return promise;
+}
+
+/**
+ * You can pass in a fully formed url or leave off the protocol and allow it to prepend "https://".
+ * If you pass in a url with "http://" it will downgrade to use http protocol instead of https.
+ * Sending options.postData will stringify the value and then do a POST instead of a GET.
+ * With options.retries, attempts that reject or resolve with no/empty buffer are retried up to retries.max
+ * additional times; retries.max must be a non-negative integer, and anything else throws before any
+ * request is made. The last error is re-thrown when every attempt fails, so transport codes
+ * (e.g., ECONNREFUSED) survive for callers to classify.
+*/
+export async function getBuffer(url: string, options?: GetBufferOptions): Promise<Buffer> {
+	let max = 0;
+
+	const retries = options?.retries;
+	if (retries) {
+		const value = retries.max;
+		if (!Number.isInteger(value) || value < 0) {
+			throw integerError({argKey:"options.retries.max", min:0, value});
+		}
+		max = value;
+	}
+
+	// no retries: a single attempt with the original resolve/reject semantics, including empty buffers
+	if (!max) {
+		return _getBuffer(url, options);
+	}
+
+	let lastEx: unknown;
+
+	for (let attempt = 1; attempt <= max + 1; attempt++) {
+		let buffer: Optional<Buffer>;
+		try {
+			buffer = await _getBuffer(url, options);
+		}catch(ex) {
+			lastEx = ex;
+		}
+		if (buffer?.length) {
+			return buffer;
+		}
+		if (attempt <= max) {
+			getLogger().warn({ url, attempt }, "Fetch failed; retrying.");
+		}
+	}
+
+	if (lastEx instanceof Error) {
+		throw lastEx;
+	}
+
+	const reason = lastEx ? `: ${String(lastEx)}` : ": empty response";
+	throw new Error(`No Buffer after ${max + 1} attempts: ${url}${reason}`);
 }
 
 type ProcessResponseArgs = {

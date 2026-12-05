@@ -1,5 +1,6 @@
-import { parseJson } from "@rsc-utils/json-utils";
 import { getJson } from "@rsc-utils/https-utils";
+import { parseJson } from "@rsc-utils/json-utils";
+import { noop } from "@rsc-utils/type-utils";
 import type { SageCommand } from "../../../sage-lib/sage/model/SageCommand.js";
 import { coreToResult, fetchCores as fetchAll, fetchCore as fetchOne, type FetchCoreResult, type FetchResult, type ImportHandlers } from "../../utils/io/fetchCores.js";
 import type { FetchResultError } from "../../utils/io/handleImportErrors.js";
@@ -31,8 +32,8 @@ function createHandlers(): ImportHandlers<HephaistosCharacterCoreSF1e> {
 type FetchedJson = { data: { characters:{ json:string; }[]; }; };
 
 async function fetchJsonCore(id: string, error: FetchResultError, handlers: ImportHandlers<HephaistosCharacterCoreSF1e>): Promise<FetchCoreResult<HephaistosCharacterCoreSF1e>> {
-	const postData = {"query":`{\n\tcharacters(readOnlyPermalinkId: "${id}") {\n\t\tjson\n\t}\n}`};
-	const fetchedJson = await getJson<FetchedJson>("https://hephaistos.online/query", postData).catch(() => undefined);
+	const postData = { "query":`{\n\tcharacters(readOnlyPermalinkId: "${id}") {\n\t\tjson\n\t}\n}` };
+	const fetchedJson = await getJson<FetchedJson>("https://hephaistos.online/query", { postData }).catch(noop);
 	if (!fetchedJson) {
 		return { error };
 	}

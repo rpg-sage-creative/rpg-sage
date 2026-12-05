@@ -1,6 +1,9 @@
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
+import { fileURLToPath } from "node:url";
 import { tagLiterals } from "@rsc-tools/dev-scripts";
 import { getJson } from "@rsc-utils/https-utils";
 import { Logger, error } from "@rsc-utils/logger-utils";
@@ -170,7 +173,7 @@ describe("pdf", () => {
 				const server = PdfCacher.startServer(port);
 				try {
 					await sleep(50);
-					const json = await getJson<any>(`http://localhost:${port}`, { url:toTestFileUrl("Tjut!.pdf") });
+					const json = await getJson<any>(`http://localhost:${port}`, { postData:{ url:toTestFileUrl("Tjut!.pdf") } });
 					expect(json.Pages?.length).toBe(4);
 				}finally {
 					server.destroy();
@@ -197,10 +200,107 @@ describe("pdf", () => {
 				const server = PdfCacher.startServer(port);
 				try {
 					await sleep(50);
-					const body = await getJson<any>(`http://localhost:${port}`, {});
+					const body = await getJson<any>(`http://localhost:${port}`, { postData:{} });
 					expect(body.error).toBe("A pdf url is required.");
 				}finally {
 					server.destroy();
+				}
+			}, 15*1000);
+
+		});
+
+		describe("fetch retries", () => {
+
+			const tjut = readFileSync(fileURLToPath(new URL("./in/Tjut!.pdf", import.meta.url)));
+
+			/** Serves the fixture, destroying the socket for the first `failures` requests - transport-level failures, like a transient network error. */
+			const flaky = (failures: number) => {
+				let requests = 0;
+				const server = createServer((req, res) => {
+					requests++;
+					if (requests <= failures) {
+						req.destroy();
+						return;
+					}
+					res.writeHead(200, { "Content-Type":"application/pdf" });
+					res.end(tjut);
+				});
+				server.listen(0);
+				const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/tjut.pdf`;
+				const close = () => new Promise<void>(resolve => server.close(() => resolve()));
+				return { url, requests:() => requests, close };
+			};
+
+			afterEach(() => {
+				PdfCacher.fetchRetries = 1;
+			});
+
+			test("a transient fetch failure succeeds on the default single retry", async () => {
+				const flakyServer = flaky(1);
+				try {
+					const manager = await PdfCacher.createManager(flakyServer.url);
+					expect(manager.json?.Pages?.length).toBe(4);
+					expect(flakyServer.requests()).toBe(2);
+				}finally {
+					await flakyServer.close();
+				}
+			}, 15*1000);
+
+			test("successful fetches are not retried", async () => {
+				const flakyServer = flaky(0);
+				try {
+					expect(await PdfCacher.read(flakyServer.url)).toBeDefined();
+					expect(flakyServer.requests()).toBe(1);
+				}finally {
+					await flakyServer.close();
+				}
+			}, 15*1000);
+
+			test("exhausted retries surface No Cache to read", async () => {
+				const flakyServer = flaky(5);
+				try {
+					const ex = await PdfCacher.read(flakyServer.url).catch(ex => ex);
+					expect((ex as Error).message).toMatch(/^No Cache to read: \d+$/);
+					expect(flakyServer.requests()).toBe(2); // the default single retry
+				}finally {
+					await flakyServer.close();
+				}
+			}, 15*1000);
+
+			test("fetchRetries of zero disables retrying", async () => {
+				PdfCacher.fetchRetries = 0;
+				const flakyServer = flaky(1);
+				try {
+					const ex = await PdfCacher.read(flakyServer.url).catch(ex => ex);
+					expect((ex as Error).message).toMatch(/^No Cache to read: \d+$/);
+					expect(flakyServer.requests()).toBe(1);
+				}finally {
+					await flakyServer.close();
+				}
+			}, 15*1000);
+
+			test("fetchRetries of two recovers from two transient failures", async () => {
+				PdfCacher.fetchRetries = 2;
+				const flakyServer = flaky(2);
+				try {
+					const manager = await PdfCacher.createManager(flakyServer.url);
+					expect(manager.json?.Pages?.length).toBe(4);
+					expect(flakyServer.requests()).toBe(3);
+				}finally {
+					await flakyServer.close();
+				}
+			}, 15*1000);
+
+			test("negative fetchRetries rejects without fetching", async () => {
+				PdfCacher.fetchRetries = -3;
+				const flakyServer = flaky(5);
+				try {
+					const ex = await PdfCacher.read(flakyServer.url).catch(ex => ex);
+					// validation rejects before any request; the swallowed rejection surfaces as a cache miss
+					expect((ex as Error).message).toMatch(/^No Cache to read: \d+$/);
+					expect(flakyServer.requests()).toBe(0);
+				}finally {
+					await flakyServer.close();
 				}
 			}, 15*1000);
 

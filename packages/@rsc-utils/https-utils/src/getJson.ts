@@ -1,17 +1,14 @@
 import { decodeJson } from "@rsc-utils/json-utils";
-import { getText, type GetTextOpts } from "./getText.js";
+import { getText, type GetTextOptions } from "./getText.js";
 import { getLogger } from "./internal/getLogger.js";
 
-type GetJsonOpts = GetTextOpts;
-
 /** Convenience wrapper for getText(url).then(decodeJson) */
-export async function getJson<T = any, U = any>(url: string, postData?: U, opts?: GetJsonOpts): Promise<T> {
-	const options = { ...opts };
-	options.headers = {
+export async function getJson<T = any>(url: string, options?: GetTextOptions): Promise<T> {
+	const headers = {
 		"Accept": "application/json, */*",
-		...options.headers
+		...options?.headers
 	};
-	const text = await getText(url, postData, options);
+	const text = await getText(url, { ...options, headers });
 	try {
 		return decodeJson(text);
 	}catch(ex) {

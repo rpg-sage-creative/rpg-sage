@@ -49,7 +49,7 @@ export function coreToResult<T extends CharacterBaseCore, U extends CharacterBas
 
 export async function fetchJsonCore<T extends CharacterBaseCore>(jsonUrl: string, error: FetchResultError, handlers: ImportHandlers<T>): Promise<FetchCoreResult<T>> {
 	const headers = await readJsonFetchHeaders();
-	const json = await getJson(jsonUrl, undefined, { headers }).catch(noop);
+	const json = await getJson(jsonUrl, { headers }).catch(noop);
 	if (!json) {
 		return { error };
 	}

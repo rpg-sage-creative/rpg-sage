@@ -96,14 +96,14 @@ describe("RenderableMap.setEndpoint", () => {
 	test("a port-less endpoint throws TypeError and keeps the previous url", () => {
 		RenderableMap.setEndpoint("http://keep");
 		expect(() => RenderableMap.setEndpoint({})).toThrow(TypeError);
-		expect(() => RenderableMap.setEndpoint({})).toThrow(/endpointOrUrl\.port.*integer port from 1 to 65535/);
+		expect(() => RenderableMap.setEndpoint({})).toThrow(/endpointOrUrl\.port.*integer between 1 and 65535 \(inclusive\)/);
 		expect(RenderableMap.endpointUrl).toBe("http://keep");
 	});
 
 	test("port 0 throws RangeError, not a silent no-op", () => {
 		RenderableMap.setEndpoint("http://keep");
 		expect(() => RenderableMap.setEndpoint({port:0})).toThrow(RangeError);
-		expect(() => RenderableMap.setEndpoint({port:0})).toThrow(/endpointOrUrl\.port.*integer port from 1 to 65535/);
+		expect(() => RenderableMap.setEndpoint({port:0})).toThrow(/endpointOrUrl\.port.*integer between 1 and 65535 \(inclusive\)/);
 		expect(RenderableMap.endpointUrl).toBe("http://keep");
 	});
 
@@ -213,7 +213,7 @@ describe("RenderableMap.startServer", () => {
 		try {
 			await new Promise(resolve => setTimeout(resolve, 50));
 			RenderableMap.setEndpoint(`http://localhost:${port}`);
-			const response = await getJson<MapRenderResponse>(`http://localhost:${port}`, {mapData:{background:{url:WHITE}, grid:[4, 2, undefined], layers:[]}, mimeType:"image/png"});
+			const response = await getJson<MapRenderResponse>(`http://localhost:${port}`, { postData:{mapData:{background:{url:WHITE}, grid:[4, 2, undefined], layers:[]}, mimeType:"image/png"} });
 			expect(typeof response.base64).toBe("string");
 			const buffer = await new GoodMap().render("image/png");
 			expect(Buffer.isBuffer(buffer)).toBe(true);

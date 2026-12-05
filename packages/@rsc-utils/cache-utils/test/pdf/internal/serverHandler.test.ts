@@ -1,8 +1,21 @@
-import { describe, expect, test } from "vitest";
+import { mkdtempSync, rmSync } from "node:fs";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
+import { afterAll, beforeAll, describe, expect, test } from "vitest";
 // TYPING GAP: @internal exports are stripped from the emitted .d.ts; runtime build is complete.
 import * as internal from "../../../build/pdf/internal/index.js";
+import { PdfCacher } from "../../../build/index.js";
 
 const { serverHandler } = internal as any;
+
+beforeAll(() => {
+	PdfCacher.globalCachePath = mkdtempSync(join(tmpdir(), "cache-utils-pdf-handler-"));
+});
+
+afterAll(() => {
+	rmSync(PdfCacher.globalCachePath!, { recursive:true, force:true });
+	PdfCacher.globalCachePath = undefined;
+});
 
 const fixtureUrl = () => new URL(`../in/Tjut!.pdf`, import.meta.url).href;
 

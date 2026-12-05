@@ -1,4 +1,4 @@
-import { rangeError, typeError } from "@rsc-utils/error-utils";
+import { integerError, typeError } from "@rsc-utils/error-utils";
 import { deleteFile, writeFile } from "@rsc-utils/fs-utils";
 import { AppServer, getBuffer, getJson, type AppServerEndpoint } from "@rsc-utils/https-utils";
 import { generateSnowflake, type Snowflake } from "@rsc-utils/id-utils";
@@ -34,7 +34,7 @@ async function readPdfData<U>(url: string): Promise<U> {
 	const endpointUrl = PdfCacher.endpointUrl;
 	if (endpointUrl) {
 		Logger.package("@rsc-utils/cache-utils").trace(`Parsing Pdf via AppServer.`);
-		const response = await getJson<PdfJson | PdfParseError>(endpointUrl, { url }).catch(catchBufferFetch);
+		const response = await getJson<PdfJson | PdfParseError>(endpointUrl, { postData:{ url } }).catch(catchBufferFetch);
 		if (response !== false) {
 			if ("error" in response) {
 				throw new Error(response.error);
@@ -65,9 +65,14 @@ export class PdfCacher {
 		});
 	}
 
-	/** Reads from the url, repairs what inspection can fix, and writes the local file; returns both byte sets. */
+	/** Fetches the url, retrying transient failures via getBuffer's retries option. */
+	private async fetch(): Promise<Optional<Buffer>> {
+		return getBuffer(this.url, { retries:{ max:PdfCacher.fetchRetries } }).catch(noop);
+	}
+
+	/** Reads from the url (retrying transient fetch failures), repairs what inspection can fix, and writes the local file; returns both byte sets. */
 	private async cache(): Promise<{ original:Buffer; cached:Buffer }> {
-		const original = await getBuffer(this.url).catch(noop);
+		const original = await this.fetch();
 		if (!original) {
 			return Promise.reject(new Error(`No Cache to read: ${this.id}`));
 		}
@@ -231,11 +236,8 @@ export class PdfCacher {
 			PdfCacher.endpointUrl = endpointUrl;
 		}else if (endpointOrUrl !== null && typeof(endpointOrUrl) === "object") {
 			const { hostname, port, secure } = endpointOrUrl;
-			if (port === undefined || !Number.isInteger(port)) {
-				throw typeError({argKey:"endpointOrUrl.port", mustBe:"an integer port from 1 to 65535", value:port});
-			}
-			if (port < 1 || port > 65535) {
-				throw rangeError({argKey:"endpointOrUrl.port", mustBe:"an integer port from 1 to 65535", value:port});
+			if (port === undefined || !Number.isInteger(port) || port < 1 || port > 65535) {
+				throw integerError({argKey:"endpointOrUrl.port", min:1, max:65535, value:port});
 			}
 			if (hostname !== undefined && (typeof(hostname) !== "string" || !hostname.trim())) {
 				throw typeError({argKey:"endpointOrUrl.hostname", mustBe:"a non-empty hostname", value:hostname});
@@ -255,4 +257,6 @@ export class PdfCacher {
 
 	public static readonly DefaultGlobalCachePath = "./cache/pdf";
 	public static globalCachePath?: string;
+	/** Additional fetch attempts after the first failure; defaults to a single retry. */
+	public static fetchRetries: number = 1;
 }

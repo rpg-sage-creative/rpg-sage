@@ -1,5 +1,5 @@
 import { AppServer, getJson, type AppServerEndpoint } from "@rsc-utils/https-utils";
-import { rangeError, typeError } from "@rsc-utils/error-utils";
+import { integerError, typeError } from "@rsc-utils/error-utils";
 import { errorReturnUndefined, Logger } from "@rsc-utils/logger-utils";
 import type { Awaitable } from "@rsc-utils/type-utils";
 import { renderMap, serverHandler } from "./internal/index.js";
@@ -27,14 +27,14 @@ async function renderMapData(mapData: GameMapData, mimeType: MimeType = "image/w
 	const awsEndpoint = RenderableMap.awsEndpointUrl;
 	if (awsEndpoint) {
 		Logger.package("@rsc-sage/map").trace(`Rendering Map via AWS Lambda.`);
-		response = await getJson<MapRenderResponse>(awsEndpoint, payload).catch(catchBufferFetch);
+		response = await getJson<MapRenderResponse>(awsEndpoint, { postData:payload }).catch(catchBufferFetch);
 	}
 
 	if (!response) {
 		const serverEndpoint = RenderableMap.endpointUrl;
 		if (serverEndpoint) {
 			Logger.package("@rsc-sage/map").trace(`Rendering Map via AppServer.`);
-			response = await getJson<MapRenderResponse>(serverEndpoint, payload).catch(catchBufferFetch);
+			response = await getJson<MapRenderResponse>(serverEndpoint, { postData:payload }).catch(catchBufferFetch);
 		}
 	}
 
@@ -108,11 +108,8 @@ export abstract class RenderableMap implements GameMap {
 			RenderableMap.endpointUrl = endpointUrl;
 		}else if (endpointOrUrl !== null && typeof(endpointOrUrl) === "object") {
 			const { hostname, port, secure } = endpointOrUrl;
-			if (port === undefined || !Number.isInteger(port)) {
-				throw typeError({argKey:"endpointOrUrl.port", mustBe:"an integer port from 1 to 65535", value:port});
-			}
-			if (port < 1 || port > 65535) {
-				throw rangeError({argKey:"endpointOrUrl.port", mustBe:"an integer port from 1 to 65535", value:port});
+			if (port === undefined || !Number.isInteger(port) || port < 1 || port > 65535) {
+				throw integerError({argKey:"endpointOrUrl.port", min:1, max:65535, value:port});
 			}
 			if (hostname !== undefined && (typeof(hostname) !== "string" || !hostname.trim())) {
 				throw typeError({argKey:"endpointOrUrl.hostname", mustBe:"a non-empty hostname", value:hostname});

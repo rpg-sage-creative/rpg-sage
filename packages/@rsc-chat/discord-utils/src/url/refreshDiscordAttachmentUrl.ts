@@ -28,7 +28,7 @@ export async function refreshDiscordAttachmentUrl(url: Optional<string>): Promis
 	// }
 
 	let error: any;
-	const response = await getJson<ResponseData>(POST_URL, postData).catch(err => { error = err; });
+	const response = await getJson<ResponseData>(POST_URL, { postData }).catch(err => { error = err; });
 	if (!response) return Promise.reject(error);
 
 	const refreshed = response.refreshed_urls?.[0]?.refreshed;
