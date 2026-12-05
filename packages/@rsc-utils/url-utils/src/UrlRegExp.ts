@@ -6,6 +6,9 @@ Future Considerations, Possible Bugs
  - Querystring/path charsets reject legal RFC 3986 sub-delims — ?fields=a,b, ?q=(bold), /a,b all fail
  - Ports require 2–5 digits (:8 fails)
  - Bracketed IPv6 hosts (http://[::1]:8080/x) fail while raw forms pass
+
+These gaps are why fetch-time validation lives in parseUrl/resolveUrl (WHATWG-based);
+this regex targets url detection inside chat text, where anchoring and <> wrapping matter.
 */
 
 const IPv4RegExp = regex`

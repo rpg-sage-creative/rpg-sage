@@ -1,8 +1,11 @@
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { AddressInfo, Socket } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { tagLiterals } from "@rsc-tools/dev-scripts";
-import { describe, expect, test } from "vitest";
+import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { classifyError, getBuffer, HttpError } from "../build/index.js";
 
 describe("https", () => {
@@ -52,6 +55,101 @@ describe("https", () => {
 			}
 			res.writeHead(200);
 			res.end(body ?? Buffer.from("payload"));
+		});
+
+		let scratch: string;
+
+		beforeAll(() => {
+			scratch = mkdtempSync(join(tmpdir(), "https-utils-getBuffer-"));
+		});
+
+		afterAll(() => {
+			rmSync(scratch, { recursive:true, force:true });
+		});
+
+		describe("url resolution", () => {
+
+			test("a scheme-less host is fetched over https", async () => {
+				const server = serve((_req, res) => {
+					res.writeHead(200);
+					res.end("ok");
+				});
+				try {
+					const bareHost = server.url.slice(7); // strip "http://" - resolveUrl prepends https://
+					const ex = await getBuffer(bareHost).catch(ex => ex);
+					expect(ex).toBeInstanceOf(HttpError);
+					expect((ex as HttpError).phase).toBe("connect"); // attempted over https and died at the tls handshake, not a validation failure
+					expect(classifyError(ex).kind).not.toBe("protocol");
+				}finally {
+					await server.close();
+				}
+			});
+
+			test("uppercase schemes and surrounding whitespace resolve", async () => {
+				const server = serve((_req, res) => {
+					res.writeHead(200);
+					res.end("ok");
+				});
+				try {
+					const buffer = await getBuffer(` ${server.url.toUpperCase()}`);
+					expect(buffer.toString()).toBe("ok");
+				}finally {
+					await server.close();
+				}
+			});
+
+			test("an unparseable url rejects as a protocol error without a request", async () => {
+				const ex = await getBuffer("not a url").catch(ex => ex);
+				expect(ex).toBeInstanceOf(HttpError);
+				expect((ex as HttpError).kind).toBe("protocol");
+				expect(String(ex)).toContain("not a url");
+			});
+
+			test("other protocols reject as protocol errors", async () => {
+				const ex = await getBuffer("ftp://example.com/file.txt").catch(ex => ex);
+				expect(ex).toBeInstanceOf(HttpError);
+				expect((ex as HttpError).kind).toBe("protocol");
+				expect(String(ex)).toContain("ftp");
+			});
+
+			test("empty-authority urls reject as protocol errors", async () => {
+				const ex = await getBuffer("http://").catch(ex => ex);
+				expect(ex).toBeInstanceOf(HttpError);
+				expect((ex as HttpError).kind).toBe("protocol");
+			});
+
+			test("garbage urls are never retried", async () => {
+				const ex = await getBuffer("not a url", { retries:{ max:3 } }).catch(ex => ex);
+				expect(ex).toBeInstanceOf(HttpError);
+				expect((ex as HttpError).kind).toBe("protocol"); // permanent: the first error is re-thrown without backoff
+			});
+
+			test("file:// urls read from disk", async () => {
+				const path = join(scratch, "payload.txt");
+				writeFileSync(path, Buffer.from("file payload"));
+				const buffer = await getBuffer(`file://${path}`);
+				expect(buffer.toString()).toBe("file payload");
+			});
+
+			test("file:// urls percent-decode the path", async () => {
+				const path = join(scratch, "spaced name.txt");
+				writeFileSync(path, Buffer.from("decoded"));
+				const buffer = await getBuffer(`file://${encodeURI(path)}`);
+				expect(buffer.toString()).toBe("decoded");
+			});
+
+			test("missing files reject with Invalid Path", async () => {
+				const ex = await getBuffer(`file://${join(scratch, "missing.txt")}`).catch(ex => ex);
+				expect(ex).toBeInstanceOf(Error);
+				expect((ex as Error).message).toContain("Invalid Path");
+			});
+
+			test("file:// urls with a foreign host reject as protocol errors", async () => {
+				const ex = await getBuffer("file://otherhost/tmp/x").catch(ex => ex);
+				expect(ex).toBeInstanceOf(HttpError);
+				expect((ex as HttpError).kind).toBe("protocol"); // ERR_INVALID_FILE_URL_HOST from fileURLToPath
+			});
+
 		});
 
 		describe("status gate", () => {

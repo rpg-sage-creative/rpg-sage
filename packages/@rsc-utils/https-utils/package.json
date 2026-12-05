@@ -19,6 +19,7 @@
 		"@rsc-utils/logger-utils": "workspace:",
 		"@rsc-utils/progress-utils": "workspace:",
 		"@rsc-utils/type-utils": "workspace:",
+		"@rsc-utils/url-utils": "workspace:",
 		"follow-redirects": "^1.15.11"
 	},
 	"scripts": {

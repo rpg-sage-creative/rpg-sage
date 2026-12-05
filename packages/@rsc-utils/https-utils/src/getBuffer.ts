@@ -3,9 +3,11 @@ import { fileExists, readFile } from "@rsc-utils/fs-utils";
 import { encodeJson } from "@rsc-utils/json-utils";
 import type { ProgressTracker } from "@rsc-utils/progress-utils";
 import { isNullOrUndefined, type Optional } from "@rsc-utils/type-utils";
+import { resolveUrl } from "@rsc-utils/url-utils";
 import type { FollowResponse, RedirectableRequest } from "follow-redirects";
 import type { IncomingMessage } from "node:http";
 import { pipeline } from "node:stream";
+import { fileURLToPath } from "node:url";
 import { createBrotliDecompress, createGunzip, type Gunzip } from "node:zlib";
 import { classifyError, type HttpFetchErrorClassification } from "./classifyError.js";
 import { createHttpLogger } from "./createHttpLogger.js";
@@ -91,8 +93,9 @@ function parseRetryAfter(value: string | undefined): Optional<number> {
 
 /**
  * @internal a single fetch attempt; use getBuffer for the public, retry-aware entry point.
- * You can pass in a fully formed url or leave off the protocol and allow it to prepend "https://".
- * If you pass in a url with "http://" it will downgrade to use http protocol instead of https.
+ * urls are resolved with url-utils resolveUrl: scheme-less hosts get "https://" prepended,
+ * "http://" urls downgrade to http, and other protocols or unparseable values reject as protocol errors.
+ * file:// urls are read from disk instead of fetched.
  * Sending opts.postData will stringify the value and then do a POST instead of a GET.
 */
 function _getBuffer(url: string, opts?: GetBufferOptions): Promise<Buffer> {
@@ -100,18 +103,32 @@ function _getBuffer(url: string, opts?: GetBufferOptions): Promise<Buffer> {
 		return Promise.reject(typeError({ argKey:"url", mustBe:"a valid url string", value:url }));
 	}
 
-	if (/^file:\/\//i.test(url)) {
-		const path = url.slice(7);
+	const resolvedUrl = resolveUrl(url, { allowedProtocols:["file:", "http:", "https:"] });
+
+	if (!resolvedUrl.ok) {
+		const message = resolvedUrl.reason === "unsupported-protocol"
+			? `url must be a http(s):// url, was ${resolvedUrl.protocol.slice(0, -1)}: ${url}`
+			: `url is not a valid url: ${url}`;
+		return Promise.reject(new HttpError(message, { url, kind:"protocol", phase:"connect" }));
+	}
+
+	const parsedUrl = resolvedUrl.url;
+
+	if (parsedUrl.protocol === "file:") {
+		let path: string;
+		try {
+			path = fileURLToPath(parsedUrl); // decodes percent-escapes and maps file://localhost/ onto the empty host
+		}catch(ex) {
+			return Promise.reject(new HttpError(`invalid file url: ${url}`, { url, kind:"protocol", phase:"connect", cause:ex }));
+		}
 		return fileExists(path).then(
 			exists => exists ? readFile(path) : Promise.reject(new Error("Invalid Path: " + url)),
 			reason => Promise.reject(reason ?? new Error("Invalid Path: " + url))
 		);
 	}
 
-	// make sure the url starts with http:// or https://
-	if (!/^https?:\/\//i.test(url)) {
-		url = "https://" + url;
-	}
+	// the validated href is what getProtocol, the trace log and every HttpError below will see
+	url = parsedUrl.href;
 
 	const { promise, reject:__reject, resolve:__resolve } = Promise.withResolvers<Buffer>();
 
@@ -260,6 +277,7 @@ function _getBuffer(url: string, opts?: GetBufferOptions): Promise<Buffer> {
 /**
  * You can pass in a fully formed url or leave off the protocol and allow it to prepend "https://".
  * If you pass in a url with "http://" it will downgrade to use http protocol instead of https.
+ * Urls are resolved with url-utils resolveUrl; unparseable values and other protocols reject as protocol errors.
  * Sending options.postData will stringify the value and then do a POST instead of a GET.
  * Responses outside options.expectedStatus (2xx by default) reject with an HttpError carrying the statusCode.
  * With options.retries, rejected attempts are classified (see classifyError) and retried up to retries.max
