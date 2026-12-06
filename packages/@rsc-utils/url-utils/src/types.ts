@@ -6,11 +6,3 @@ export type WRAPPED_URL = string & { wrapped_url:never; };
 
 /** A URL can be escaped or not. */
 export type URL = string | VALID_URL | WRAPPED_URL;
-
-export type WrapOptions = {
-	/** expects the two characters used to wrap the url, ex: <> for discord */
-	wrapChars?: string;
-
-	/** determines if the .wrapped value is optional or not */
-	wrapOptional?: boolean;
-};

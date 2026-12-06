@@ -16,16 +16,6 @@ describe("url", () => {
 			expect(String(UrlRegExp.exec(`https://google.com:80/q?word=text#marked`))).toBe(`https://google.com:80/q?word=text#marked`);
 		});
 
-		test(`matches a full ftp url`, () => {
-			expect(UrlRegExp.test(`ftp://google.com:80/q?word=text#marked`)).toBe(true);
-			expect(String(UrlRegExp.exec(`ftp://google.com:80/q?word=text#marked`))).toBe(`ftp://google.com:80/q?word=text#marked`);
-		});
-
-		test(`matches a full sftp url`, () => {
-			expect(UrlRegExp.test(`sftp://google.com:80/q?word=text#marked`)).toBe(true);
-			expect(String(UrlRegExp.exec(`sftp://google.com:80/q?word=text#marked`))).toBe(`sftp://google.com:80/q?word=text#marked`);
-		});
-
 		test(`has no named capture groups by default`, () => {
 			expect(UrlRegExp.exec(`http://google.com/q?word=text#marked`)?.groups).toBeUndefined();
 		});
@@ -40,16 +30,58 @@ describe("url", () => {
 			expect(String(UrlRegExp.exec(`s http://google.com:80/q?word=text#marked`))).toBe(`http://google.com:80/q?word=text#marked`);
 		});
 
-		test(`extracts the valid prefix of an over-long port when not anchored`, () => {
-			expect(UrlRegExp.test(`https://google.com:655350/q?word=text#marked`)).toBe(true);
-			expect(String(UrlRegExp.exec(`https://google.com:655350/q?word=text#marked`))).toBe(`https://google.com:65535`);
+		test(`stops before an over-long port when not anchored`, () => {
+			// the old regex extracted ":65535" from ":655350" - a wrong-port url; now the match ends at the host
+			expect(String(UrlRegExp.exec(`https://google.com:655350/q?word=text#marked`))).toBe(`https://google.com`);
 		});
 
-		test(`rejects shttp and ftps protocols`, () => {
-			expect(UrlRegExp.test(`shttp://google.com:80/q?word=text#marked`)).toBe(false);
-			expect(UrlRegExp.exec(`shttp://google.com:80/q?word=text#marked`)).toBeNull();
+		test(`rejects non-http protocols`, () => {
+			expect(UrlRegExp.test(`ftp://google.com:80/q?word=text#marked`)).toBe(false);
+			expect(UrlRegExp.exec(`ftp://google.com:80/q?word=text#marked`)).toBeNull();
+			expect(UrlRegExp.test(`sftp://google.com:80/q?word=text#marked`)).toBe(false);
 			expect(UrlRegExp.test(`ftps://google.com:80/q?word=text#marked`)).toBe(false);
 			expect(UrlRegExp.exec(`ftps://google.com:80/q?word=text#marked`)).toBeNull();
+			expect(UrlRegExp.test(`shttp://google.com:80/q?word=text#marked`)).toBe(false);
+			expect(UrlRegExp.exec(`shttp://google.com:80/q?word=text#marked`)).toBeNull();
+			expect(UrlRegExp.test(`ws://google.com/x`)).toBe(false);
+			expect(UrlRegExp.test(`file:///tmp/x`)).toBe(false);
+		});
+
+		test(`accepts ports 1 through 65535`, () => {
+			expect(String(UrlRegExp.exec(`https://google.com:8/x`))).toBe(`https://google.com:8/x`);
+			expect(String(UrlRegExp.exec(`https://google.com:65535/`))).toBe(`https://google.com:65535/`);
+		});
+
+		test(`matches bracketed ipv6 hosts`, () => {
+			expect(String(UrlRegExp.exec(`http://[::1]:8080/x`))).toBe(`http://[::1]:8080/x`);
+			expect(String(UrlRegExp.exec(`http://[::]/`))).toBe(`http://[::]/`);
+			expect(String(UrlRegExp.exec(`http://[fe80::1%25eth0]/x`))).toBe(`http://[fe80::1%25eth0]/x`);
+			expect(String(UrlRegExp.exec(`http://[v1.2FF]/x`))).toBe(`http://[v1.2FF]/x`);
+		});
+
+		test(`matches embedded ipv4 tails and keeps raw ipv6 for compat`, () => {
+			expect(String(UrlRegExp.exec(`http://[::ffff:192.168.0.1]/`))).toBe(`http://[::ffff:192.168.0.1]/`);
+			expect(UrlRegExp.test(`http://::1/x`)).toBe(true);
+		});
+
+		test(`accepts RFC 3986 pchar in path, query and anchor`, () => {
+			expect(String(UrlRegExp.exec(`http://google.com/a,b`))).toBe(`http://google.com/a,b`);
+			expect(String(UrlRegExp.exec(`http://google.com/q(1)`))).toBe(`http://google.com/q(1)`);
+			expect(String(UrlRegExp.exec(`http://google.com/a@b;c=d`))).toBe(`http://google.com/a@b;c=d`);
+			expect(String(UrlRegExp.exec(`https://google.com/q?fields=a,b&q=(bold)&r=1/2#frag.1`))).toBe(`https://google.com/q?fields=a,b&q=(bold)&r=1/2#frag.1`);
+		});
+
+		test(`swallows trailing prose punctuation into the match`, () => {
+			// documented trade-off of accepting sub-delims: detection cannot know a trailing "," is prose
+			expect(String(UrlRegExp.exec(`http://a.com/x,`))).toBe(`http://a.com/x,`);
+		});
+
+		test(`allows underscore between later domain segments`, () => {
+			expect(String(UrlRegExp.exec(`http://a.com_b.net/`))).toBe(`http://a.com_b.net/`);
+		});
+
+		test(`rejects IPv4 with leading-zero octets`, () => {
+			expect(UrlRegExp.test(`http://01.2.3.4/`)).toBe(false); // WHATWG agrees: leading zeros are invalid
 		});
 
 	});
@@ -65,6 +97,11 @@ describe("url", () => {
 		test(`rejects an over-long port`, () => {
 			expect(AnchoredUrlRegExp.test(`https://google.com:655350/q?word=text#marked`)).toBe(false);
 			expect(AnchoredUrlRegExp.exec(`https://google.com:655350/q?word=text#marked`)).toBeNull();
+		});
+
+		test(`rejects out-of-range ports instead of matching a valid prefix`, () => {
+			expect(AnchoredUrlRegExp.test(`https://google.com:99999/`)).toBe(false);
+			expect(AnchoredUrlRegExp.test(`https://google.com:8/x`)).toBe(true);
 		});
 
 		test(`keeps the flags of UrlRegExp`, () => {
@@ -84,6 +121,12 @@ describe("url", () => {
 			const text = `see http://a.com/x and https://b.com/y end`;
 			const matches = [...text.matchAll(UrlRegExpG)];
 			expect(matches.map(match => match[0])).toEqual([`http://a.com/x`, `https://b.com/y`]);
+		});
+
+		test(`extracts urls with sub-delims intact and skips non-http protocols`, () => {
+			const text = `see http://x.com/a,b?q=(1) and ftp://b.com end`;
+			const matches = [...text.matchAll(UrlRegExpG)];
+			expect(matches.map(match => match[0])).toEqual([`http://x.com/a,b?q=(1)`]);
 		});
 
 	});

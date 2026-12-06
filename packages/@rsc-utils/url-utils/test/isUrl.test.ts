@@ -29,17 +29,24 @@ describe("url", () => {
 			expect(isUrl(`google.com/q?word=text#marked`)).toBe(false);
 		});
 
-		test(`rejects shttp and ftps protocols`, () => {
-			expect(isUrl(`shttp://google.com:80/q?word=text#marked`)).toBe(false);
+		test(`rejects other protocols`, () => {
+			expect(isUrl(`ftp://google.com:80/q?word=text#marked`)).toBe(false);
+			expect(isUrl(`sftp://google.com:80/q?word=text#marked`)).toBe(false);
 			expect(isUrl(`ftps://google.com:80/q?word=text#marked`)).toBe(false);
-			expect(isUrl(`ftps://google.com/q?word=text#marked`)).toBe(false);
+			expect(isUrl(`shttp://google.com:80/q?word=text#marked`)).toBe(false);
+			expect(isUrl(`ws://google.com/x`)).toBe(false);
+			expect(isUrl(`file:///tmp/x`)).toBe(false);
 		});
 
-		test(`accepts http, https, ftp, and sftp protocols`, () => {
+		test(`accepts http and https protocols`, () => {
 			expect(isUrl(`http://gooGle.com/q?word=text#marked`)).toBe(true);
 			expect(isUrl(`https://google.com:80/q?word=text#marked`)).toBe(true);
-			expect(isUrl(`ftp://google.com:80/q?word=text#marked`)).toBe(true);
-			expect(isUrl(`sftp://google.com:80/q?word=text#marked`)).toBe(true);
+		});
+
+		test(`matches the entire value exactly, never trimming whitespace`, () => {
+			// DESIGN: anchored contract; parseUrl/resolveUrl trim, callers unwrap and trim first
+			expect(isUrl(` http://google.com`)).toBe(false);
+			expect(isUrl(`http://google.com `)).toBe(false);
 		});
 
 		test(`is case insensitive for protocol and host`, () => {
@@ -75,9 +82,12 @@ describe("url", () => {
 			expect(isUrl(`http://2001:db8::85a3:42/x`)).toBe(true);
 		});
 
-		test(`rejects the bracketed ipv6 form used by real urls (quirk)`, () => {
-			// RFC 3986 hosts write IPv6 as [::1], but UrlRegExp only matches raw addresses.
-			expect(isUrl(`http://[::1]:8080/x`)).toBe(false);
+		test(`accepts the bracketed ipv6 form used by real urls`, () => {
+			// former QUIRK: UrlRegExp only matched raw addresses; bracketed hosts are now first-class
+			expect(isUrl(`http://[::1]:8080/x`)).toBe(true);
+			expect(isUrl(`http://[::]/`)).toBe(true);
+			expect(isUrl(`http://[fe80::1%25eth0]/x`)).toBe(true);
+			expect(isUrl(`http://[::ffff:192.168.0.1]/`)).toBe(true);
 		});
 
 		test(`rejects a domain ending in a dot`, () => {
@@ -93,10 +103,15 @@ describe("url", () => {
 			expect(isUrl(`https://user@example.com`)).toBe(true);
 		});
 
-		test(`requires two to five port digits`, () => {
-			expect(isUrl(`http://google.com:8/`)).toBe(false);
+		test(`accepts ports 1 through 65535`, () => {
+			// former QUIRK: ports required two to five digits, so ":8" failed and ":99999" passed
+			expect(isUrl(`http://google.com:8/`)).toBe(true);
 			expect(isUrl(`https://google.com:80/q?word=text#marked`)).toBe(true);
 			expect(isUrl(`https://google.com:65535/q`)).toBe(true);
+		});
+
+		test(`rejects out-of-range ports`, () => {
+			expect(isUrl(`https://google.com:99999/`)).toBe(false);
 		});
 
 		test(`rejects a six-digit port`, () => {
@@ -107,6 +122,13 @@ describe("url", () => {
 			expect(isUrl(`http://google.com/`)).toBe(true);
 			expect(isUrl(`https://google.com/q?a=b&c=d`)).toBe(true);
 			expect(isUrl(`http://google.com/foo.bar_baz~q+x%p-z#frag_1`)).toBe(true);
+		});
+
+		test(`accepts RFC 3986 sub-delims in path, query and anchor`, () => {
+			expect(isUrl(`http://google.com/a,b`)).toBe(true);
+			expect(isUrl(`http://google.com/q(1)`)).toBe(true);
+			expect(isUrl(`http://google.com/a@b;c=d`)).toBe(true);
+			expect(isUrl(`https://google.com/q?fields=a,b&q=(bold)&r=1/2#frag.1`)).toBe(true);
 		});
 
 		test(`accepts a discord attachment url`, () => {
@@ -151,6 +173,15 @@ describe("url", () => {
 			expect(isUrl(null, wrapOptional)).toBe(false);
 			expect(isUrl(undefined, wrapNonOptional)).toBe(false);
 			expect(isUrl(42, wrapOptional)).toBe(false);
+		});
+
+		test(`serves repeated option shapes from the compiled regex cache`, () => {
+			// behavior-only pin: cache identity is not observable through the public API
+			for (let i = 0; i < 3; i++) {
+				expect(isUrl(`<http://google.com/x>`, wrapOptional)).toBe(true);
+				expect(isUrl(`http://google.com/x`, wrapOptional)).toBe(true);
+				expect(isUrl(`http://google.com/x`, wrapNonOptional)).toBe(false);
+			}
 		});
 
 	});

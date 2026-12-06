@@ -2,16 +2,14 @@ import { anchorRegExp, globalizeRegExp } from "@rsc-utils/regexp-utils";
 import { regex } from "regex";
 
 /*
-Future Considerations, Possible Bugs
- - Querystring/path charsets reject legal RFC 3986 sub-delims — ?fields=a,b, ?q=(bold), /a,b all fail
- - Ports require 2–5 digits (:8 fails)
- - Bracketed IPv6 hosts (http://[::1]:8080/x) fail while raw forms pass
-
-These gaps are why fetch-time validation lives in parseUrl/resolveUrl (WHATWG-based);
-this regex targets url detection inside chat text, where anchoring and <> wrapping matter.
+ Detection, not validation: fetch-time checks use parseUrl/resolveUrl (WHATWG-based).
+ This regex targets url detection inside chat text, where anchoring and <> wrapping matter.
+ Schemes are https? only: ftp/sftp were dropped 2026-12-05 (no consumer fetches them and the WHATWG side never allowed them);
+ ws/wss and file are absent because Discord previews none of them.
 */
 
-const IPv4RegExp = regex`
+/** Flagged "i" like every fragment: interpolating a flag-less regex into an "i" parent wraps it in (?-i:…), and the lib misplaces that group's close past sibling alternations - silently case-folding what follows. */
+const IPv4RegExp = regex("i")`
 (
 	(\g<octet>\.){3}\g<octet>
 )
@@ -41,7 +39,7 @@ const IPv4RegExp = regex`
 )
 `;
 
-const IPv6RegExp = regex`
+const IPv6RegExp = regex("i")`
 (
 	# full address
 	(\g<hex>:){7}\g<hex>
@@ -51,7 +49,7 @@ const IPv6RegExp = regex`
 	(\g<hex>:){1,7}:
 	|
 
-	# :: prefix
+	# :: prefix - the leading colon is outside the group so "::1" matches (":" then ":hex")
 	:(:\g<hex>){1,7}
 	|
 
@@ -67,11 +65,85 @@ const IPv6RegExp = regex`
 	(\g<hex>:){1,2}(:\g<hex>){1,5}
 	|
 	\g<hex>:(:\g<hex>){1,6}
+
+	|
+	# embedded ipv4, compressed form (e.g., ::ffff:192.168.0.1)
+	::(\g<hex>:){1,6}${IPv4RegExp}
+	|
+
+	# embedded ipv4, full form (e.g., 1:2:3:4:5:6:192.168.0.1)
+	(\g<hex>:){1,6}${IPv4RegExp}
+	|
+
+	# the zero address
+	::
 )
 
 (?(DEFINE)
-	(?<hex> [0-9A-Fa-f]{1,4} )
+	(?<hex> [0-9a-f]{1,4} ) # the parent "i" flag covers A-F
 )
+`;
+
+const HostRegExp = regex("i")`
+(
+	# localhost first - a literal check beats every other branch
+	localhost
+
+	|
+	# ipv4
+	${IPv4RegExp}
+
+	|
+	# bracketed ipv6, the only form that appears in real urls; vNext hosts and %25zone ids included
+	\[(${IPv6RegExp}|v[0-9a-f][0-9a-f.]*)(%25[\w\-~.]+)?\]
+
+	|
+	# raw ipv6, kept for compat
+	${IPv6RegExp}
+
+	|
+
+	# domain - the expensive walk, tried last
+
+	# first sub can have - or underscore, but cannot end in one; each iteration consumes a letter so the quantifiers stay unambiguous
+	([0-9a-z\u00a1-\uffff]([\-_]*[0-9a-z\u00a1-\uffff])*\.)
+
+	# domain can have dashes and underscores, but cannot end in one
+	([0-9a-z\u00a1-\uffff]([\-_]*[0-9a-z\u00a1-\uffff])*\.)*
+
+	# alpha only tld
+	([a-z\u00a1-\uffff]{2,})
+)
+`;
+
+const PortRegExp = regex("i")`:
+(
+	# 65530 - 65535
+	6553[0-5]
+
+	|
+	# 65500 - 65529
+	655[0-2]\d
+
+	|
+	# 65000 - 65499
+	65[0-4]\d{2}
+
+	|
+	# 60000 - 64999
+	6[0-4]\d{3}
+
+	|
+	# 10000 - 59999
+	[1-5]\d{4}
+
+	|
+	# 1 - 9999
+	\d{1,4}
+)
+
+# the full digit run must be a valid port; overflow rejects instead of stranding digits after a valid prefix
+(?![:\d])
 `;
 
 export const UrlRegExp = regex("i")`
@@ -79,45 +151,25 @@ export const UrlRegExp = regex("i")`
 	\b
 
 	# protocol
-	(s?ftp|https?)://
+	https?://
 
 	# auth
 	(\S+(:\S*)?@)?
 
-	# hostname
-	(
-		# first sub can have - or underscore, but cannot end in one
-		(([0-9a-z\u00a1-\uffff][\-_]*)*[0-9a-z\u00a1-\uffff]+\.)
+	# host - cheap literals first, the expensive domain walk last
+	${HostRegExp}
 
-		# domain can have dashes, but cannot end in one
-		(([0-9a-z\u00a1-\uffff]-*)*[0-9a-z\u00a1-\uffff]+\.)*
+	# port 1 - 65535
+	(${PortRegExp})?
 
-		# alpha only tld
-		([a-z\u00a1-\uffff]{2,})
+	# path - RFC 3986 pchar; trailing prose punctuation (",") is swallowed into the match, a documented trade-off
+	(/[!\$&%~+\-\w'\(\)*+,;=:@.]*)*
 
-		|
-		# ipv4
-		${IPv4RegExp}
+	# querystring - pchar plus "/"
+	(\?[!\$&%~+\-\w'\(\)*+,;=:@.\/]*)?
 
-		|
-		# ipv6
-		${IPv6RegExp}
-
-		|
-		localhost
-	)
-
-	# port
-	(:\d{2,5})?
-
-	# path
-	(/[%.~+\-\w]*)*
-
-	# querystring
-	(\?[;&=%.~+\-\w]*)?
-
-	# anchor
-	(\#[\-\w]*)?
+	# anchor - pchar plus "/" and "?"
+	(\#[!\$&%~+\-\w'\(\)*+,;=:@.\/?]*)?
 `;
 
 /** A globalized clone of UrlRegExp. Beware lastIndex when using exec loops against a shared instance. */
