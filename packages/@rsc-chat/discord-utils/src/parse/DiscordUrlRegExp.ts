@@ -17,7 +17,7 @@ import { regex } from "regex";
 // attachment
 //          https://cdn.discordapp.com/attachments/1182487240534937610/1192629621783535626/image.png?ex=65bc3ae3&is=65a9c5e3&hm=89f732c8e70c8b2f4fa6c0367bb992b7b4b40521269c53531dedf5f623019df9&
 
-/** Matches a discord channel url, not followed by a message id. */
+/** Matches a discord channel url, not followed by a message id. A trailing slash is tolerated. */
 export const ChannelUrlRegExp = regex`
 	# base
 	https://discord\.com/channels/
@@ -30,8 +30,8 @@ export const ChannelUrlRegExp = regex`
 	# channelId
 	\g<snowflake>
 
-	# not followed by a messageId
-	(?! [\/\d] )
+	# not followed by a messageId (a bare trailing slash is fine)
+	(?! \/?\d )
 
 
 	(?(DEFINE)
@@ -39,7 +39,7 @@ export const ChannelUrlRegExp = regex`
 	)
 `;
 
-/** Matches a discord channel url and captures guildId/channelId. */
+/** Matches a discord channel url and captures guildId/channelId. A trailing slash is tolerated. */
 export const ChannelUrlCaptureRegExp = regex`
 	# base
 	https://discord\.com/channels/
@@ -52,8 +52,8 @@ export const ChannelUrlCaptureRegExp = regex`
 	# channelId
 	(?<channelId> \g<snowflake> )
 
-	# not followed by a messageId
-	(?! [\/\d] )
+	# not followed by a messageId (a bare trailing slash is fine)
+	(?! \/?\d )
 
 
 	(?(DEFINE)

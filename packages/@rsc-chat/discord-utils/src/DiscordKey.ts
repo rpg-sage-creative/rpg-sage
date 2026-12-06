@@ -113,20 +113,42 @@ export class DiscordKey implements MessageReference, ChannelReference {
 	}
 
 	public static from(resolvable: Channel | User | Interaction | MessageOrPartial | ReactionOrPartial | MessageReferenceOrPartial): DiscordKey {
-		if ("messageId" in resolvable) {
-			return new DiscordKey(resolvable.guildId, resolvable.channelId, undefined, resolvable.messageId);
+		// Narrow to inputs carrying the channel id directly: MessageReference, Reaction, Interaction, Message/PartialMessage.
+		// Filters out Channel, User and channel-object-only shapes.
+		if ("channelId" in resolvable) {
+			const guildId = "guildId" in resolvable
+				? resolvable.guildId
+				: undefined;
+
+			// A Message has no messageId key — its own id is the message id, but only when isMessage confirms it (author key).
+			const messageId = "messageId" in resolvable
+				? resolvable.messageId // message reference
+				: isMessage(resolvable)
+					? resolvable.id    // message
+					: undefined;
+
+			return new DiscordKey(guildId, resolvable.channelId, undefined, messageId);
 		}
+
+		// Narrow to ReactionOrPartial without its own channelId getter: unwrap and re-evaluate the inner message above.
 		if ("message" in resolvable) {
 			resolvable = resolvable.message as MessageOrPartial;
 		}
+
+		// Narrow to live objects: Channel, User, or the channel hanging off a message. Users fall through with themselves as "channel".
 		const channel = "channel" in resolvable ? resolvable.channel : resolvable;
-		const guildId = channel && "isThread" in channel && !channel.isDMBased() ? channel.guildId : undefined;
+		const liveGuildId = channel && "isThread" in channel && !channel.isDMBased() ? channel.guildId : undefined;
+		const guildId = liveGuildId ?? ("guildId" in resolvable ? resolvable.guildId : undefined);
 		const messageId = isMessage(resolvable) ? resolvable.id : undefined;
+
+		// Narrow to thread channels: the id names the thread, parentId names the channel. Filters out regular channels and users (no isThread key) and dms (isDMBased).
 		if (channel && "isThread" in channel && channel.isThread()) {
 			const threadId = channel.id;
 			const channelId = channel.parentId;
 			return new DiscordKey(guildId, channelId, threadId, messageId);
 		}
+
+		// Everything else: a guild or dm Channel (or User) — its id lands in the channel slot, no thread.
 		return new DiscordKey(guildId, channel?.id, undefined, messageId);
 	}
 

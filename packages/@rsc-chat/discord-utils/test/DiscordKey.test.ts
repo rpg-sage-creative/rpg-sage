@@ -219,9 +219,40 @@ describe("DiscordKey", () => {
 			expect(key.message).toBe(NIL);
 		});
 
-		test("QUIRK: a plain channel object loses the guildId — it is only read through isThread-bearing channels", () => {
+		test("DESIGN: a plain channel object falls back to the direct guildId", () => {
 			const key = DiscordKey.from({ author:{}, guildId, channel:{ id:channelId }, id:messageId } as any);
+			expect(key.server).toBe(guildId);
+		});
+
+		test("REGRESSION: a MessageReference without a messageId resolves server and channel", () => {
+			// TYPING GAP: this d.js MessageReference requires all keys; partial payloads still arrive at runtime.
+			const key = DiscordKey.from({ guildId, channelId } as any);
+			expect(key.server).toBe(guildId);
+			expect(key.channel).toBe(channelId);
+			expect(key.message).toBe(NIL);
+		});
+
+		test("REGRESSION: an interaction-shaped input keeps its channelId, never its own id", () => {
+			const key = DiscordKey.from({ guildId, channelId, id:"1234567890123456789" } as any);
+			expect(key.server).toBe(guildId);
+			expect(key.channel).toBe(channelId);
+		});
+
+		test("REGRESSION: a partial message with a null channel keeps guildId, channelId and its id", () => {
+			const key = DiscordKey.from({ author:{}, guildId, channelId, channel:null, id:messageId } as any);
+			expect(key.server).toBe(guildId);
+			expect(key.channel).toBe(channelId);
+			expect(key.message).toBe(messageId);
+		});
+
+		test("QUIRK: a null guildId on the fast path resolves to nil", () => {
+			const key = DiscordKey.from({ guildId:null, channelId } as any);
 			expect(key.server).toBe(NIL);
+		});
+
+		test("QUIRK: a channelId key of undefined still takes the fast path — in checks presence, not truthiness", () => {
+			const key = DiscordKey.from({ channelId:undefined, id:channelId } as any);
+			expect(key.channel).toBe(NIL);
 		});
 
 		test("a nested message unwraps to its channel", () => {
@@ -314,8 +345,10 @@ describe("DiscordKey", () => {
 			expect(key?.message).toBe(messageId);
 		});
 
-		test("a trailing slash defeats the channel lookahead and yields undefined", () => {
-			expect(DiscordKey.fromUrl(`${channelUrl}/`)).toBeUndefined();
+		test("DESIGN: a trailing-slash url still resolves — the lookahead only rejects a following id", () => {
+			const key = DiscordKey.fromUrl(`${channelUrl}/`);
+			expect(key?.server).toBe(guildId);
+			expect(key?.channel).toBe(channelId);
 		});
 
 		test("a fifteen-digit snowflake is not a snowflake", () => {

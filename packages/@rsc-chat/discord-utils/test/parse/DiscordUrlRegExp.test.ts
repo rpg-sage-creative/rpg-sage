@@ -23,8 +23,12 @@ describe("DiscordUrlRegExp", () => {
 			expect(ChannelUrlRegExp.test(messageUrl)).toBe(false);
 		});
 
-		test("QUIRK: a trailing slash also trips the lookahead", () => {
-			expect(ChannelUrlRegExp.test(`${channelUrl}/`)).toBe(false);
+		test("DESIGN: a bare trailing slash is tolerated — only a following id trips the lookahead", () => {
+			expect(ChannelUrlRegExp.test(`${channelUrl}/`)).toBe(true);
+		});
+
+		test("DESIGN: a slash followed by digits is still rejected as a message url", () => {
+			expect(ChannelUrlRegExp.test(messageUrl)).toBe(false);
 		});
 
 		test("a sixteen-digit snowflake is the boundary", () => {
