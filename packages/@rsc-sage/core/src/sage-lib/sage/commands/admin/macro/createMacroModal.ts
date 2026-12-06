@@ -1,9 +1,19 @@
 import type { Snowflake } from "@rsc-utils/id-utils";
 import { ModalBuilder } from "@rsc-chat/discord-utils";
-import type { DiceMacroArgPlaceholder } from "@rsc-sage/game";
+import type { DiceMacroArgPlaceholder, DiceMacroIndexedArgPlaceholder, DiceMacroNamedArgPlaceholder } from "@rsc-sage/game";
 import type { SageCommand } from "../../../model/SageCommand.js";
 import { createCustomId, type MacroActionKey } from "./customId.js";
 import type { Args } from "./getArgs.js";
+
+/** Type guard: narrows a placeholder to its named member. */
+function isNamedPlaceholder(pair: DiceMacroArgPlaceholder): pair is DiceMacroNamedArgPlaceholder {
+	return pair.isNamed === true;
+}
+
+/** Type guard: narrows a placeholder to its indexed member. */
+function isIndexedPlaceholder(pair: DiceMacroArgPlaceholder): pair is DiceMacroIndexedArgPlaceholder {
+	return pair.isIndexed === true;
+}
 
 /** Creates a modal for passing args to a macro when rolling. */
 export async function createMacroArgsModal(args: Args<true, true>): Promise<ModalBuilder> {
@@ -14,10 +24,10 @@ export async function createMacroArgsModal(args: Args<true, true>): Promise<Moda
 	const macro = args.macro;
 	const pairs = macro.getArgPlaceholdersForModal();
 
-	const namedPairs = pairs.filter(pair => pair.isNamed) as (DiceMacroArgPlaceholder & { key:string; })[];
+	const namedPairs = pairs.filter(isNamedPlaceholder);
 	const showNamed = namedPairs.length > 0;
 
-	const indexedPairs = pairs.filter(pair => pair.isIndexed) as (DiceMacroArgPlaceholder & { keyIndex:number; })[];
+	const indexedPairs = pairs.filter(isIndexedPlaceholder);
 	const { hasRemainingArgs } = macro;
 	const showIndexed = indexedPairs.length || hasRemainingArgs;
 

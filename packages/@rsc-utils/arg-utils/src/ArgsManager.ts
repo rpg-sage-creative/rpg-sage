@@ -9,6 +9,26 @@ import type { FlagArg, IncrementArg, KeyValueArg, ValueArg } from "./types.js";
 
 type Arg<T extends string, U extends string> = FlagArg<T> | IncrementArg<T, U> | KeyValueArg<T, U> | ValueArg<T>;
 
+/** Type guard: narrows an Arg to its FlagArg member. */
+export function isFlagArg<T extends string>(arg: Arg<T, any>): arg is FlagArg<T> {
+	return arg.isFlag === true;
+}
+
+/** Type guard: narrows an Arg to its IncrementArg member. */
+export function isIncrementArg<T extends string, U extends string>(arg: Arg<T, any>): arg is IncrementArg<T, U> {
+	return arg.isIncrement === true;
+}
+
+/** Type guard: narrows an Arg to its KeyValueArg member. */
+export function isKeyValueArg<T extends string, U extends string>(arg: Arg<T, any>): arg is KeyValueArg<T, U> {
+	return arg.isKeyValue === true;
+}
+
+/** Type guard: narrows an Arg to its ValueArg member. */
+export function isValueArg<T extends string>(arg: Arg<T, any>): arg is ValueArg<T> {
+	return arg.isValue === true;
+}
+
 function parseValueArg<T extends string>(raw: T, index: number): OrUndefined<ValueArg<T>> {
 	if (raw?.trim()) {
 		const dequoted = dequote(raw);
@@ -76,7 +96,7 @@ export class ArgsManager<T extends string = string> {
 
 	/** Returns all FlagArg (.isFlag === true). */
 	public flagArgs(): FlagArg<T>[] {
-		this.#flagArgs ??= this.#args.filter(arg => arg.isFlag) as FlagArg<T>[];
+		this.#flagArgs ??= this.#args.filter(isFlagArg<T>);
 		return this.#flagArgs.slice();
 	}
 
@@ -88,7 +108,7 @@ export class ArgsManager<T extends string = string> {
 
 	/** Returns all IncrementArg (.isIncrement === true), optionally filtering by the given keys. */
 	public incrementArgs<U extends string = string>(...keys: Lowercase<string>[]): IncrementArg<T, U>[] {
-		this.#incrementArgs ??= this.#args.filter(arg => arg.isIncrement) as IncrementArg<T, U>[];
+		this.#incrementArgs ??= this.#args.filter(isIncrementArg<T, U>);
 		if (keys.length && this.#incrementArgs.length) {
 			const lowers = keys.map(key => key.toLowerCase());
 			return this.#incrementArgs.filter(arg => lowers.includes(arg.keyLower));
@@ -98,7 +118,7 @@ export class ArgsManager<T extends string = string> {
 
 	/** Returns all KeyValueArg (.isKeyValue === true), optionally filtering by the given keys. */
 	public keyValueArgs<U extends string = string>(...keys: Lowercase<string>[]): KeyValueArg<T, U>[] {
-		this.#keyValueArgs ??= this.#args.filter(arg => arg.isKeyValue) as KeyValueArg<T, U>[];
+		this.#keyValueArgs ??= this.#args.filter(isKeyValueArg<T, U>);
 		if (keys.length && this.#keyValueArgs.length) {
 			const lowers = keys.map(key => key.toLowerCase());
 			return this.#keyValueArgs.filter(arg => lowers.includes(arg.keyLower));
@@ -108,8 +128,7 @@ export class ArgsManager<T extends string = string> {
 
 	/** Returns all args that are _NOT_ KeyValueArg objects. Used for convenient splitting of args into key/value or simply value. */
 	public nonKeyValueArgs() {
-		const keyValueArgs = this.keyValueArgs();
-		return this.#args.filter(arg => !keyValueArgs.includes(arg as KeyValueArg<T>));
+		return this.#args.filter(arg => !arg.isKeyValue);
 	}
 
 	/** Returns all args that are _NOT_ KeyValueArg objects. Used for convenient splitting of args into key/value or simply value. */
@@ -124,7 +143,7 @@ export class ArgsManager<T extends string = string> {
 
 	/** Returns all ValueArg (.isValue === true). */
 	public valueArgs(): ValueArg<T>[] {
-		this.#valueArgs ??= this.#args.filter(arg => arg.isValue) as ValueArg<T>[];
+		this.#valueArgs ??= this.#args.filter(isValueArg<T>);
 		return this.#valueArgs.slice();
 	}
 
