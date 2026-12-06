@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { isGuildBasedChannel } from "../../../build/index.js";
 
-const channel = { id:"1", isThread:() => false };
+const channel = { id:"1", isThread:() => false } as any;
 const guildChannel = { ...channel, guild:{ id:"2" } };
 
 describe("types", () => {
@@ -16,7 +16,7 @@ describe("types", () => {
 			});
 
 			test("QUIRK: a guild without isThread does not qualify — isChannel gates first", () => {
-				expect(isGuildBasedChannel({ guild:{ id:"2" } })).toBe(false);
+				expect(isGuildBasedChannel({ guild:{ id:"2" } } as any)).toBe(false);
 			});
 
 			test("QUIRK: a guild key of any value qualifies", () => {
@@ -25,11 +25,11 @@ describe("types", () => {
 
 			test("QUIRK: an inherited guild on the prototype qualifies", () => {
 				const value = Object.assign(Object.create({ guild:{ } }), channel);
-				expect(isGuildBasedChannel(value)).toBe(true);
+				expect(isGuildBasedChannel(value as any)).toBe(true);
 			});
 
 			test("an empty object does not qualify", () => {
-				expect(isGuildBasedChannel({ })).toBe(false);
+				expect(isGuildBasedChannel({ } as any)).toBe(false);
 			});
 
 			test("null and undefined do not qualify", () => {
@@ -42,11 +42,11 @@ describe("types", () => {
 			});
 
 			test("QUIRK: a user-like with guild but no isThread does not qualify", () => {
-				expect(isGuildBasedChannel({ createDM:() => undefined, guild:{ } })).toBe(false);
+				expect(isGuildBasedChannel({ createDM:() => undefined, guild:{ } } as any)).toBe(false);
 			});
 
 			test("QUIRK: a thread channel with guild qualifies", () => {
-				expect(isGuildBasedChannel({ isThread:() => true, guild:{ } })).toBe(true);
+				expect(isGuildBasedChannel({ isThread:() => true, guild:{ } } as any)).toBe(true);
 			});
 
 			test("QUIRK: repeated calls agree", () => {
@@ -55,9 +55,9 @@ describe("types", () => {
 
 			test("QUIRK: deleting the guild key unqualifies", () => {
 				const value = { ...channel, guild:{ } } as Record<string, unknown>;
-				expect(isGuildBasedChannel(value)).toBe(true);
+				expect(isGuildBasedChannel(value as any)).toBe(true);
 				delete value.guild;
-				expect(isGuildBasedChannel(value)).toBe(false);
+				expect(isGuildBasedChannel(value as any)).toBe(false);
 			});
 		});
 	});

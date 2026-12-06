@@ -2,7 +2,7 @@ import { ChannelType } from "discord.js";
 import { describe, expect, test } from "vitest";
 import { isGameChannel } from "../../../build/index.js";
 
-const game = (type:ChannelType) => ({ id:"1", isThread:() => false, type });
+const game = (type:ChannelType) => ({ id:"1", isThread:() => false, type } as any);
 
 describe("types", () => {
 	describe("typeGuards", () => {
@@ -20,19 +20,19 @@ describe("types", () => {
 			});
 
 			test("a public thread qualifies", () => {
-				expect(isGameChannel({ id:"1", isThread:() => true, type:ChannelType.PublicThread })).toBe(true);
+				expect(isGameChannel({ id:"1", isThread:() => true, type:ChannelType.PublicThread } as any)).toBe(true);
 			});
 
 			test("a private thread qualifies", () => {
-				expect(isGameChannel({ id:"1", isThread:() => true, type:ChannelType.PrivateThread })).toBe(true);
+				expect(isGameChannel({ id:"1", isThread:() => true, type:ChannelType.PrivateThread } as any)).toBe(true);
 			});
 
 			test("QUIRK: isThread must be a key — a text channel without it does not qualify", () => {
-				expect(isGameChannel({ id:"1", type:ChannelType.GuildText })).toBe(false);
+				expect(isGameChannel({ id:"1", type:ChannelType.GuildText } as any)).toBe(false);
 			});
 
 			test("QUIRK: isThread of any value satisfies the key check", () => {
-				expect(isGameChannel({ id:"1", isThread:undefined, type:ChannelType.GuildText })).toBe(true);
+				expect(isGameChannel({ id:"1", isThread:undefined, type:ChannelType.GuildText } as any)).toBe(true);
 			});
 
 			test("a DM channel does not qualify", () => {
@@ -52,15 +52,15 @@ describe("types", () => {
 			});
 
 			test("QUIRK: a user-like with isThread but no type does not qualify", () => {
-				expect(isGameChannel({ createDM:() => undefined, isThread:() => false })).toBe(false);
+				expect(isGameChannel({ createDM:() => undefined, isThread:() => false } as any)).toBe(false);
 			});
 
 			test("QUIRK: a raw numeric type matches the enum value", () => {
-				expect(isGameChannel({ isThread:() => false, type:0 })).toBe(true);
+				expect(isGameChannel({ isThread:() => false, type:0 } as any)).toBe(true);
 			});
 
 			test("QUIRK: a string type never matches — comparison is strict", () => {
-				expect(isGameChannel({ isThread:() => false, type:"0" })).toBe(false);
+				expect(isGameChannel({ isThread:() => false, type:"0" } as any)).toBe(false);
 			});
 
 			test("undefined does not qualify", () => {
@@ -72,11 +72,11 @@ describe("types", () => {
 			});
 
 			test("QUIRK: an empty object does not qualify", () => {
-				expect(isGameChannel({ })).toBe(false);
+				expect(isGameChannel({ } as any)).toBe(false);
 			});
 
 			test("QUIRK: a thread type with isThread false still qualifies — the key check ignores values", () => {
-				expect(isGameChannel({ isThread:() => false, type:ChannelType.PublicThread })).toBe(true);
+				expect(isGameChannel({ isThread:() => false, type:ChannelType.PublicThread } as any)).toBe(true);
 			});
 
 			test("QUIRK: repeated calls agree", () => {

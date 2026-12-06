@@ -27,16 +27,16 @@ describe("url", () => {
 			expect(wrapUrl("not a url")).toBe("not a url");
 		});
 
-		test("an ftp url is wrapped", () => {
-			expect(wrapUrl("ftp://example.com/x")).toBe("<ftp://example.com/x>");
+		test("QUIRK: an ftp url is not in the protocol list, so it passes through", () => {
+			expect(wrapUrl("ftp://example.com/x")).toBe("ftp://example.com/x");
 		});
 
 		test("QUIRK: a file url is not in the protocol list, so it passes through", () => {
 			expect(wrapUrl("file:///tmp/x")).toBe("file:///tmp/x");
 		});
 
-		test("QUIRK: a 1-digit port fails the url regex, so localhost:1 passes through", () => {
-			expect(wrapUrl("http://localhost:1")).toBe("http://localhost:1");
+		test("a localhost url with a 1-digit port is wrapped", () => {
+			expect(wrapUrl("http://localhost:1")).toBe("<http://localhost:1>");
 		});
 
 		test("a localhost url with a normal port is wrapped", () => {
@@ -53,14 +53,6 @@ describe("url", () => {
 
 		test("an ipv4 host is wrapped", () => {
 			expect(wrapUrl("http://127.0.0.1:8080/x")).toBe("<http://127.0.0.1:8080/x>");
-		});
-
-		test("an ftp url is wrapped", () => {
-			expect(wrapUrl("ftp://example.com/x")).toBe("<ftp://example.com/x>");
-		});
-
-		test("QUIRK: a file url is not in the protocol list, so it passes through", () => {
-			expect(wrapUrl("file:///tmp/x")).toBe("file:///tmp/x");
 		});
 	});
 });

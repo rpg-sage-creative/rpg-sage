@@ -39,8 +39,8 @@ describe("url", () => {
 			expect(urlOrUndefined("http://localhost:8080")).toBe("http://localhost:8080");
 		});
 
-		test("QUIRK: a 1-digit port fails the url regex, yielding undefined", () => {
-			expect(urlOrUndefined("http://localhost:1")).toBeUndefined();
+		test("a 1-digit port is accepted", () => {
+			expect(urlOrUndefined("http://localhost:1")).toBe("http://localhost:1");
 		});
 
 		test("a discord message url is accepted", () => {

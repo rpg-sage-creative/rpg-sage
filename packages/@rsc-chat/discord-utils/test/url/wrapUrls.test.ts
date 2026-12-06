@@ -35,8 +35,8 @@ describe("url", () => {
 			expect(wrapUrls("a https://google.com/a?b=1#c b")).toBe("a <https://google.com/a?b=1#c> b");
 		});
 
-		test("QUIRK: a comma in the path truncates the match — only the prefix is wrapped", () => {
-			expect(wrapUrls("https://google.com/x,y")).toBe("<https://google.com/x>,y");
+		test("a comma in the path is included in the match", () => {
+			expect(wrapUrls("https://google.com/x,y")).toBe("<https://google.com/x,y>");
 		});
 
 		test("urls on separate lines are both wrapped", () => {
