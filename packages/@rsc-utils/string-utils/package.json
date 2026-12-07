@@ -16,7 +16,6 @@
 		"@rsc-utils/error-utils": "workspace:",
 		"@rsc-utils/json-utils": "workspace:",
 		"@rsc-utils/number-utils": "workspace:",
-		"@rsc-utils/quoted-string-utils": "workspace:",
 		"@rsc-utils/regexp-utils": "workspace:",
 		"@rsc-utils/token-string-utils": "workspace:",
 		"@rsc-utils/type-utils": "workspace:",
