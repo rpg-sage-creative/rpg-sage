@@ -1,9 +1,7 @@
-import { afterAll, afterEach, describe, expect, test, vi } from "vitest";
-import * as randomUtils from "../../build/index.js";
-import { randomInt, rollDie, safeRandomInt } from "../../build/index.js";
+import { afterEach, describe, expect, test } from "vitest";
+import { randomInt, safeRandomInt, testing } from "../../build/index.js";
 
-// TYPING GAP: setRandomIntResults is @internal, so stripInternal drops it from the emitted .d.ts — but the runtime export remains.
-const { setRandomIntResults } = randomUtils as unknown as { setRandomIntResults: (...values: number[]) => void };
+const { clearTestInts, remainingTestInts, setRandomIntResults } = testing;
 
 describe("random", () => {
 	describe("safeRandomInt", () => {
@@ -67,7 +65,7 @@ describe("random", () => {
 
 		});
 
-		describe("setRandomIntResults test hook (feeds safeRandomInt only)", () => {
+		describe("setRandomIntResults test hook (delegates through the randomInt seam)", () => {
 
 			test(`queued values are returned in order`, () => {
 				setRandomIntResults(4, 2);
@@ -84,10 +82,29 @@ describe("random", () => {
 				}
 			});
 
-			test(`a queued value outside min..max throws RangeError "Invalid Test Int"`, () => {
+			test(`a queued value outside min..max throws a crypto-style RangeError from safeIntegerError`, () => {
 				setRandomIntResults(9);
 				expect(() => safeRandomInt(1, 6)).toThrow(RangeError);
 				expect(() => safeRandomInt(1, 6)).not.toThrow();
+			});
+
+			test(`swapped bounds are normalized before the seam sees them`, () => {
+				setRandomIntResults(4);
+				expect(safeRandomInt(6, 1)).toBe(4);
+			});
+
+			test(`equal bounds return without consuming a queued value`, () => {
+				setRandomIntResults(4);
+				expect(safeRandomInt(5, 5)).toBe(5);
+				expect(randomInt(1, 6)).toBe(4);
+			});
+
+			test(`quirk: nested degenerate calls shift the queue — safeRandomInt(1, safeRandomInt(1,3)) consumes one value, so the next call gets 3 instead of its intended 4`, () => {
+				setRandomIntResults(1, 3, 4);
+				const inner = safeRandomInt(1, 3); // pops 1
+				expect(safeRandomInt(1, inner)).toBe(1); // (1,1) — degenerate, no pop
+				expect(safeRandomInt(1, 4)).toBe(3); // drift: intended 4, gets the leftover 3
+				expect(remainingTestInts()).toEqual([4]); // the drained assertion catches what the values alone hide
 			});
 
 			test(`calling with no arguments resets to real rolls`, () => {
@@ -100,25 +117,9 @@ describe("random", () => {
 				}
 			});
 
-			test(`quirk: the queue only feeds safeRandomInt — randomInt and rollDie ignore it`, () => {
-				setRandomIntResults(42);
-				for (let i = 0; i < 100; i++) {
-					const viaRandomInt = randomInt(1, 6);
-					expect(viaRandomInt).toBeGreaterThanOrEqual(1);
-					expect(viaRandomInt).toBeLessThanOrEqual(6);
-					const viaDie = rollDie(6);
-					expect(viaDie).toBeGreaterThanOrEqual(1);
-					expect(viaDie).toBeLessThanOrEqual(6);
-				}
-			});
-
 		});
 
 	});
 });
 
-// the hook logs each pop via console.info (@todo proper logging in src) — keep test output clean.
-const infoSpy = vi.spyOn(console, "info").mockImplementation(() => {});
-
-afterEach(() => setRandomIntResults());
-afterAll(() => infoSpy.mockRestore());
+afterEach(() => clearTestInts());

@@ -5,6 +5,10 @@
 	"license": "LGPL-3.0-or-later",
 	"main": "build/index.js",
 	"type": "module",
+	"dependencies": {
+		"@rsc-utils/error-utils": "workspace:",
+		"@rsc-utils/logger-utils": "workspace:"
+	},
 	"devDependencies": {
 		"@rsc-tools/dev-scripts": "workspace:",
 		"@types/node": "^24.12.2",

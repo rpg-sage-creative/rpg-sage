@@ -1,14 +1,4 @@
-import { randomInt as _randomInt } from "node:crypto";
-
-let hasTestInt = false;
-const TestInts: number[] = [];
-
-/** @internal Used for testing purposes only! */
-export function setRandomIntResults(...values: number[]): void {
-	TestInts.length = 0;
-	TestInts.push(...values);
-	hasTestInt = TestInts.length > 0;
-}
+import { randomInt } from "./randomInt.js";
 
 /**
  * Returns a random integer between min and max (inclusive).
@@ -30,22 +20,11 @@ export function safeRandomInt(min: number, max: number): number {
 		return 0;
 	}
 
-	// if they are the same, return it
+	// if they are the same, return it — without consuming a queued test value
 	if (minInt === maxInt) {
 		return minInt;
 	}
 
-	if (hasTestInt) {
-		const testInt = TestInts.shift()!;
-		/** @todo proper logging */
-		console.info(`Popping value ${testInt} for safeRandomInt(${min}, ${max});`);
-		hasTestInt = TestInts.length > 0;
-		if (testInt < minInt || testInt > maxInt) {
-			throw new RangeError("Invalid Test Int: " + testInt);
-		}
-		return testInt;
-	}
-
-	// randomly generate a value
-	return _randomInt(minInt, maxInt + 1);
+	// the determinism seam lives in randomInt, so validation-only callers share one queue
+	return randomInt(minInt, maxInt);
 }
