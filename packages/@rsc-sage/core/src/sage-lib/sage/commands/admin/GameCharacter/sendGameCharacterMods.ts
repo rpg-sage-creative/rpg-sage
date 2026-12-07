@@ -1,6 +1,7 @@
 import { Arrayish, sortPrimitive } from "@rsc-utils/collection-utils";
 import { StringSet } from "@rsc-utils/string-utils";
-import { Currency, unpipe } from "@rsc-sage/game";
+import { Currency } from "@rsc-sage/game";
+import { unpipe } from "@rsc-utils/quoted-string-utils";
 import type { Message } from "discord.js";
 import { Condition } from "../../../../../gameSystems/Condition.js";
 import { sendWebhook } from "../../../../discord/messages.js";

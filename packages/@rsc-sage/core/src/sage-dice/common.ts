@@ -1,5 +1,6 @@
 import { DiceOutputType, type GameSystemType } from "@rsc-sage/data";
-import { DiceDropKeepType, evalMath, unpipe, type DiceDropKeepData } from "@rsc-sage/game";
+import { DiceDropKeepType, evalMath, type DiceDropKeepData } from "@rsc-sage/game";
+import { unpipe } from "@rsc-utils/quoted-string-utils";
 import { HasIdCore, type IdCore } from "@rsc-utils/class-utils";
 import { sortPrimitive } from "@rsc-utils/collection-utils";
 import { Logger } from "@rsc-utils/logger-utils";

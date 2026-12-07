@@ -1,3 +1,4 @@
+export * from "./pipes/index.js";
 export * from "./dequote.js";
 export * from "./isMisquoted.js";
 export * from "./isQuoted.js";

@@ -1,7 +1,7 @@
-import { PipedContentRegExp } from "@rsc-utils/quoted-string-utils";
 import { globalizeRegExp } from "@rsc-utils/regexp-utils";
 import type { Optional, OrNull, OrUndefined } from "@rsc-utils/type-utils";
-import { trimWithPadding } from "../trimWithPadding.js";
+import { trimWithPadding } from "@rsc-utils/whitespace-string-utils";
+import { PipedContentRegExp } from "../PipedContentRegExp.js";
 
 const PipedContentRegExpG = globalizeRegExp(PipedContentRegExp);
 

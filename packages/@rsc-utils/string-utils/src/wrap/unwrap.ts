@@ -1,4 +1,4 @@
-import type { Optional } from "@rsc-utils/type-utils";
+import type { Optional, OrNull, OrUndefined } from "@rsc-utils/type-utils";
 import { splitWrapChars } from "./splitWrapChars.js";
 
 /**
@@ -8,6 +8,8 @@ import { splitWrapChars } from "./splitWrapChars.js";
  * Unwraps multiple layers; thus chars = "()" will unwrap "(content)", "((content))", "(((content)))", etc.
  */
 export function unwrap(input: string, chars: string): string;
+export function unwrap(input: OrUndefined<string>, chars: string): OrUndefined<string>;
+export function unwrap(input: OrNull<string>, chars: string): OrNull<string>;
 export function unwrap(input: Optional<string>, chars: string): Optional<string>;
 export function unwrap(input: Optional<string>, chars: string): Optional<string> {
 	if (input && chars?.length) {

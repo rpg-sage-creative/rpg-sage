@@ -1,9 +1,8 @@
 import { hypot, nth, round, signed } from "@rsc-utils/number-utils";
+import { cleanPipes, unpipe } from "@rsc-utils/quoted-string-utils";
 import { globalizeRegExp, wrapRegExp } from "@rsc-utils/regexp-utils";
 import { NumberRegExp } from "@rsc-utils/type-utils";
 import { regex } from "regex";
-import { cleanPipes } from "../../../utils/pipes/cleanPipes.js";
-import { unpipe } from "../../../utils/pipes/unpipe.js";
 import { doSimple, OrSpoileredSimpleMathRegExp } from "./doSimple.js";
 import { reapplySign } from "./reapplySign.js";
 

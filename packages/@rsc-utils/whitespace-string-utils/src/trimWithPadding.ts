@@ -1,4 +1,9 @@
-import type { Optional } from "@rsc-utils/type-utils";
+//#region types from type-utils, included to avoid dependency
+
+/** Represents an object that can be null or undefined. */
+type Optional<T> = T | null | undefined;
+
+//#endregion
 
 type Result<Type extends Optional<string> = string> = {
 	endPad: string;

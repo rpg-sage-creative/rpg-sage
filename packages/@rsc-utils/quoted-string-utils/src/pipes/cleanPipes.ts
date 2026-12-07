@@ -1,7 +1,7 @@
-import { PipedContentRegExp } from "@rsc-utils/quoted-string-utils";
 import { globalizeRegExp } from "@rsc-utils/regexp-utils";
 import { regex } from "regex";
-import { trimWithPadding } from "../trimWithPadding.js";
+import { trimWithPadding } from "@rsc-utils/whitespace-string-utils";
+import { PipedContentRegExp } from "../PipedContentRegExp.js";
 import { unpipe } from "./unpipe.js";
 
 const NestedPipeRegExp = regex`

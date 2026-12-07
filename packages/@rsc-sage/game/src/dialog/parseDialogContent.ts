@@ -1,6 +1,5 @@
 import { parseHexColor } from "@rsc-utils/color-utils";
-import { capitalize } from "@rsc-utils/string-utils";
-import { unwrapUrl } from "../utils/unwrapUrl.js";
+import { capitalize, unwrap } from "@rsc-utils/string-utils";
 import type { DialogContent } from "./DialogContent.js";
 import { DialogPostType } from "./DialogPostType.js";
 import { getTypeOrAlias } from "./getTypeOrAlias.js";
@@ -76,7 +75,7 @@ export function parseDialogContent(content: string): DialogContent | undefined {
 			case "url": case "embedImageUrl": {
 				if (!dialogContent.embedImageUrl) {
 					// set only if we haven't set embedImageUrl yet
-					dialogContent.embedImageUrl = unwrapUrl(match.value);
+					dialogContent.embedImageUrl = unwrap(match.value, "<>");
 				}else {
 					breakWhile = true;
 				}
@@ -86,7 +85,7 @@ export function parseDialogContent(content: string): DialogContent | undefined {
 			case "dialogImageUrl": {
 				if (!dialogContent.dialogImageUrl) {
 					// set only if we haven't set dialogImageUrl yet
-					dialogContent.dialogImageUrl = unwrapUrl(match.value);
+					dialogContent.dialogImageUrl = unwrap(match.value, "<>");
 				}else {
 					breakWhile = true;
 				}

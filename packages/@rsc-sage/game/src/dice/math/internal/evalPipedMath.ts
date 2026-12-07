@@ -1,4 +1,4 @@
-import { unpipe } from "../../../utils/pipes/unpipe.js";
+import { unpipe } from "@rsc-utils/quoted-string-utils";
 import { evalMath } from "../evalMath.js";
 
 /**

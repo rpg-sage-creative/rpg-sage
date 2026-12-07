@@ -1,5 +1,5 @@
 import type { KeyValuePair } from "@rsc-utils/arg-utils";
-import { unpipe } from "@rsc-sage/game";
+import { unpipe } from "@rsc-utils/quoted-string-utils";
 import { numberOrUndefined } from "@rsc-utils/number-utils";
 import type { GameCharacter } from "../sage-lib/sage/model/GameCharacter.js";
 import { checkStatBounds as checkStatBoundsP20 } from "./p20/lib/checkStatBounds.js";

@@ -56,5 +56,53 @@ describe("wrap", () => {
 			expect(unwrap(undefined, "()")).toBeUndefined();
 		});
 
+		describe(`angle brackets (discord url suppression)`, () => {
+
+			test(`unwrap("<https://google.com>", "<>") === "https://google.com"`, () => {
+				expect(unwrap("<https://google.com>", "<>")).toBe("https://google.com");
+			});
+
+			test(`a bare url is returned unchanged`, () => {
+				expect(unwrap("https://google.com", "<>")).toBe("https://google.com");
+			});
+
+			test(`unwrap("<>", "<>") === ""`, () => {
+				expect(unwrap("<>", "<>")).toBe("");
+			});
+
+			test(`an inner < survives unwrapping: unwrap("<a<b>", "<>") === "a<b"`, () => {
+				expect(unwrap("<a<b>", "<>")).toBe("a<b");
+			});
+
+			test(`partial wrapping is left alone: unwrap("<hello", "<>") === "<hello"`, () => {
+				expect(unwrap("<hello", "<>")).toBe("<hello");
+			});
+
+			test(`partial wrapping is left alone: unwrap("hello>", "<>") === "hello>"`, () => {
+				expect(unwrap("hello>", "<>")).toBe("hello>");
+			});
+
+			test(`spaces survive unwrapping: unwrap("<hello there>", "<>") === "hello there"`, () => {
+				expect(unwrap("<hello there>", "<>")).toBe("hello there");
+			});
+
+			test(`empty string short-circuits through the nil guard`, () => {
+				expect(unwrap("", "<>")).toBe("");
+			});
+
+			test(`string | undefined input narrows to string | undefined (OrUndefined overload)`, () => {
+				const value: string | undefined = "<https://google.com>";
+				const unwrapped: string | undefined = unwrap(value, "<>");
+				expect(unwrapped).toBe("https://google.com");
+			});
+
+			test(`undefined input narrows to undefined, not Optional (OrUndefined overload)`, () => {
+				const value: string | undefined = undefined;
+				const unwrapped: string | undefined = unwrap(value, "<>");
+				expect(unwrapped).toBeUndefined();
+			});
+
+		});
+
 	});
 });

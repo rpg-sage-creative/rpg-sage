@@ -11,6 +11,8 @@
 		"./src"
 	],
 	"references": [
+		{ "path": "../../@rsc-utils/regexp-utils" },
 		{ "path": "../../@rsc-utils/type-utils" },
+		{ "path": "../../@rsc-utils/whitespace-string-utils" },
 	],
 }

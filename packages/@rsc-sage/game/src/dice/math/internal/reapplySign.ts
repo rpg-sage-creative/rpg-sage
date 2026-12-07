@@ -1,4 +1,4 @@
-import { trimWithPadding } from "../../../utils/trimWithPadding.js";
+import { trimWithPadding } from "@rsc-utils/whitespace-string-utils";
 
 /** Parses a string by trimming (and keeping padding) and testing for leading +/- as well as () wrapping. */
 function parse(value: string) {
