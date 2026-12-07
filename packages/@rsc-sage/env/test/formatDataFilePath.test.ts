@@ -2,13 +2,9 @@ import { afterAll, describe, expect, test } from "vitest";
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { formatDataFilePath } from "../build/index.js";
+import { formatDataFilePath, testing } from "../build/index.js";
 
-// TYPING GAP: setDataRoot is @internal — stripped from the emitted .d.ts but still exported at
-// runtime. The scratch-root seam reaches it via cast (see getDataRoot.test.ts).
-import * as dataRootModule from "../build/index.js";
-
-const { setDataRoot } = dataRootModule as unknown as { setDataRoot: (dataPath: string) => string };
+const { setDataRoot } = testing;
 
 const scratch = mkdtempSync(join(tmpdir(), "env-formatDataFilePath-"));
 setDataRoot(scratch);
