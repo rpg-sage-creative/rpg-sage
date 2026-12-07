@@ -158,6 +158,21 @@ describe("areEqual", () => {
 		expect(areEqual({ a:1, b:2 }, { b:2, a:1 }, { strict:true, ignore:["a"] })).toBe(false);
 	});
 
+	// DESIGN: strict propagates into the recursion, so nested key order matters at every depth
+	test("areEqual requires nested key order with the strict option", () => {
+		expect(areEqual({ x:{ a:1, b:2 } }, { x:{ b:2, a:1 } })).toBe(true);
+		expect(areEqual({ x:{ a:1, b:2 } }, { x:{ b:2, a:1 } }, { strict:true })).toBe(false);
+	});
+
+	test("areEqual requires deeply nested key order with the strict option", () => {
+		expect(areEqual({ x:{ y:{ a:1, b:2 } } }, { x:{ y:{ b:2, a:1 } } })).toBe(true);
+		expect(areEqual({ x:{ y:{ a:1, b:2 } } }, { x:{ y:{ b:2, a:1 } } }, { strict:true })).toBe(false);
+	});
+
+	test("areEqual equals nested objects with the same key order under strict", () => {
+		expect(areEqual({ x:{ a:1, b:2 } }, { x:{ a:1, b:2 } }, { strict:true })).toBe(true);
+	});
+
 	// a bare ignore key only matches at the root; filterIgnoreKeyPaths drops it when descending
 	test("areEqual ignores a bare key only at the root, not the same-named key nested inside", () => {
 		expect(areEqual<Record<string, unknown>>({ x:{ a:1, u:2 } }, { x:{ a:1 } }, { ignore:["u"] })).toBe(false);

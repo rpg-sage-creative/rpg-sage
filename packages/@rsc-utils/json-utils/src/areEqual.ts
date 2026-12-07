@@ -1,5 +1,5 @@
 import { isPrimitive } from "@rsc-utils/type-utils";
-import { stringifyJson } from "./stringifyJson.js";
+import { encodeJson } from "./encodeJson.js";
 
 type KeyOf<T> = keyof T & string;
 
@@ -47,7 +47,7 @@ export function areEqual<T>(a: T, b: T, options?: Options<T>): boolean {
 	// stringifying removes keys with a value of `undefined`
 
 	// unmutated clones and primitives are validated here
-	if (stringifyJson(a) === stringifyJson(b)) return true;
+	if (encodeJson(a) === encodeJson(b)) return true;
 
 	// strict comparison requires the keys to be in the same order
 	if (options?.strict) return false;
@@ -65,7 +65,10 @@ export function areEqual<T>(a: T, b: T, options?: Options<T>): boolean {
 		areEqual(
 			a[key] as any,
 			b[key] as any,
-			{ ignore:filterIgnoreKeyPaths(key, options?.ignore) }
+			{
+				ignore: filterIgnoreKeyPaths(key, options?.ignore),
+				strict: options?.strict,
+			}
 		)
 	);
 }
