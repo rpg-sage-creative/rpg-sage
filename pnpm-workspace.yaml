@@ -60,6 +60,7 @@ overrides:
   "@rsc-utils/json-utils": "./packages/@rsc-utils/json-utils"
   "@rsc-utils/language-utils": "./packages/@rsc-utils/language-utils"
   "@rsc-utils/logger-utils": "./packages/@rsc-utils/logger-utils"
+  "@rsc-utils/markup-utils": "./packages/@rsc-utils/markup-utils"
   "@rsc-utils/number-utils": "./packages/@rsc-utils/number-utils"
   "@rsc-utils/progress-utils": "./packages/@rsc-utils/progress-utils"
   "@rsc-utils/quoted-string-utils": "./packages/@rsc-utils/quoted-string-utils"

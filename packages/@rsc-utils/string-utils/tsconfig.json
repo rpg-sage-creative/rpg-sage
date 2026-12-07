@@ -12,7 +12,6 @@
 	],
 	"references": [
 		{ "path": "../../@rsc-utils/arg-utils" },
-		{ "path": "../../@rsc-utils/charset-utils" },
 		{ "path": "../../@rsc-utils/error-utils" },
 		{ "path": "../../@rsc-utils/json-utils" },
 		{ "path": "../../@rsc-utils/number-utils" },

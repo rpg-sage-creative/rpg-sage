@@ -33,7 +33,7 @@ type SimpleHtmlCloseableGroup = {
 	inner?: string;
 };
 
-export type SimpleHtmlRegExpExecGroup = SimpleHtmlCommentGroup | SimpleHtmlNoCloseGroup | SimpleHtmlCloseableGroup;;
+export type SimpleHtmlRegExpExecGroup = SimpleHtmlCommentGroup | SimpleHtmlNoCloseGroup | SimpleHtmlCloseableGroup;
 export type SimpleHtmlRegExpExecArray = RegExpExecArray & {
 	groups?: SimpleHtmlCloseableGroup;
 };

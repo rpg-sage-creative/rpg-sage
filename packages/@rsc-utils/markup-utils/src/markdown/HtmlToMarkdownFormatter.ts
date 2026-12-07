@@ -1,11 +1,13 @@
 import { parseNumeric, toSubscript, toSuperscript } from "@rsc-utils/charset-utils";
-import { HORIZONTAL_TAB } from "../consts.js";
+import { HORIZONTAL_TAB } from "@rsc-utils/string-utils";
 import { htmlToMarkdown } from "./htmlToMarkdown.js";
 
 const AsciiEscapeRegExp = /&#(?:x([0-9a-f]+)|(\d+));/gi;
 const HorizontalTabRegExp = /\t([^>]|$)/g;
 /** @deprecated This needs to be smarter about attributes */
 const StripHtmlRegExp = /<[^>]+>/gi;
+
+const HeaderHashes = { h1:"#", h2:"##", h3:"###" } as const;
 
 function handleListItem(level: number, dashOrNumber: "-" | number, content: string) {
 	const indent = "".padEnd(level * 2, " ");
@@ -19,7 +21,8 @@ function handleOrdered(content: string, level: number): string {
 		let indexer = 0;
 
 		// get number start value
-		const start = isNaN(+atts.get("start")!) ? 1 : +atts.get("start")!;
+		const startAt = +atts.get("start")!;
+		const start = isNaN(startAt) ? 1 : startAt;
 
 		// process children
 		return htmlToMarkdown(olInnerHtml, "ul|li", (childInnerHtml, _, childNodeName, childOuterHtml) => {
@@ -72,10 +75,10 @@ export class HtmlToMarkdownFormatter {
 	}
 
 	public formatHeaders(): this {
-		this.text = htmlToMarkdown(this.text, "h1", innerHtml => `\n# ${innerHtml}`);
-		this.text = htmlToMarkdown(this.text, "h2", innerHtml => `\n## ${innerHtml}`);
-		this.text = htmlToMarkdown(this.text, "h3", innerHtml => `\n### ${innerHtml}`);
-		this.text = htmlToMarkdown(this.text, "h4|h5|h6", "\n__**");
+		this.text = htmlToMarkdown(this.text, "h1|h2|h3|h4|h5|h6", (innerHtml, _atts, nodeName) => {
+			const hashes = HeaderHashes[nodeName as keyof typeof HeaderHashes];
+			return hashes ? `\n${hashes} ${innerHtml}` : `\n__**${innerHtml}**__\n`;
+		});
 		return this;
 	}
 

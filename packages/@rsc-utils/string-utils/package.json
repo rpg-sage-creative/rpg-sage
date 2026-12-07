@@ -12,7 +12,6 @@
 	},
 	"dependencies": {
 		"@rsc-utils/arg-utils": "workspace:",
-		"@rsc-utils/charset-utils": "workspace:",
 		"@rsc-utils/error-utils": "workspace:",
 		"@rsc-utils/json-utils": "workspace:",
 		"@rsc-utils/number-utils": "workspace:",

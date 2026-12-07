@@ -36,6 +36,7 @@
 		"@rsc-utils/json-utils": "workspace:",
 		"@rsc-utils/language-utils": "workspace:",
 		"@rsc-utils/logger-utils": "workspace:",
+		"@rsc-utils/markup-utils": "workspace:",
 		"@rsc-utils/number-utils": "workspace:",
 		"@rsc-utils/random-utils": "workspace:",
 		"@rsc-utils/regexp-utils": "workspace:",

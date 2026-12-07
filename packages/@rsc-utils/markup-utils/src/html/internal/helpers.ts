@@ -73,6 +73,9 @@ export function createFullTagSource(options?: FullTagOptions): string {
 //#endregion
 
 type SelfCloseElement = "br"|"hr"|"img"|"input"|"link"|"meta";
+
+const SelfCloseElementNames = new Set<string>(SelfClosePattern.split("|"));
+
 export function isSelfCloseElement(element: string): element is SelfCloseElement {
-	return SelfClosePattern.split("|").includes(element.toLowerCase());
+	return SelfCloseElementNames.has(element.toLowerCase());
 }

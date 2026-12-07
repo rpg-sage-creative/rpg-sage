@@ -121,8 +121,11 @@
 		// uses/triggers error/fs/https/id/json/logger/progress/type
 		{ "path": "./packages/@rsc-utils/cache-utils" },
 
-		// uses/triggers arg/charset/error/json/number/quoted-string/regexp/token-string/type/whitespace-string
+		// uses/triggers arg/error/json/number/regexp/token-string/type/whitespace-string
 		{ "path": "./packages/@rsc-utils/string-utils" },
+
+		// uses/triggers arg/charset/string/type
+		{ "path": "./packages/@rsc-utils/markup-utils" },
 
 		// uses/triggers collection/color/logger/type
 		{ "path": "./packages/@rsc-utils/render-utils" },

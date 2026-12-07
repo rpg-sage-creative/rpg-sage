@@ -25,6 +25,7 @@
 		{ "path": "../../@rsc-utils/id-utils" },
 		{ "path": "../../@rsc-utils/language-utils" },
 		{ "path": "../../@rsc-utils/logger-utils" },
+		{ "path": "../../@rsc-utils/markup-utils" },
 		{ "path": "../../@rsc-utils/number-utils" },
 		{ "path": "../../@rsc-utils/quoted-string-utils" },
 		{ "path": "../../@rsc-utils/random-utils" },
