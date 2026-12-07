@@ -1,10 +1,11 @@
+import { Buffer } from "node:buffer";
 import { isNonNullEncodableObject } from "./internal/isNonNullEncodableObject.js";
 
-const EncodedObjectKeyRegExp = /"\$(ref|undefined|date|bigint|number|map|set)"/;
+const EncodedObjectKeyRegExp = /"\$(ref|undefined|date|bigint|number|map|set|buffer|uint8array)"/;
 
 /**
  * BigInt, Date, and non-finite-number friendly replacement for JSON.parse().
- * Restores the wrappers produced by encodeJson: { $undefined }, { $bigint }, { $date }, { $number } (NaN, -0, ±Infinity), { $map } of encoded key/value pairs, { $set } of encoded values, and { $ref:"key.path" }.
+ * Restores the wrappers produced by encodeJson: { $undefined }, { $bigint }, { $date }, { $number } (NaN, -0, ±Infinity), { $buffer } and { $uint8array } of base64 bytes, { $map } of encoded key/value pairs, { $set } of encoded values, and { $ref:"key.path" }.
  * { $ref } paths are document-relative dot-notation locations resolved in a second pass over the finished tree, so forward references, ancestor references, and cycles all restore as real shared object references. The reviver runs during parsing and never sees a resolved reference.
  */
 export function decodeJson<T = any>(text: string, reviver?: (this: any, key: string, value: any) => any): T {
@@ -53,7 +54,7 @@ function decodeSpecialValue(value: any, reviver?: (this: any, key: string, value
 		return value;
 	}
 
-	// every wrapper is an object — arrays (including $map pair arrays and stunned entry strings' containers) can never match a branch, so skip all five payload probes
+	// every wrapper is an object — arrays (including $map pair arrays and stunned entry strings' containers) can never match a branch, so skip all seven payload probes
 	if (Array.isArray(value)) {
 		return value;
 	}
@@ -75,6 +76,16 @@ function decodeSpecialValue(value: any, reviver?: (this: any, key: string, value
 		else if (numberValue === "-0") return -0;
 		else if (numberValue === "Infinity") return Infinity;
 		else if (numberValue === "-Infinity") return -Infinity;
+	}
+
+	// our encodeJson converts a Buffer to { $buffer:"" } — base64 payload restores the exact bytes
+	if (hasSingleKey(value, "$buffer")) {
+		return Buffer.from(value.$buffer, "base64");
+	}
+
+	// our encodeJson converts a Uint8Array to { $uint8array:"" } — restored as a plain Uint8Array, not a Buffer
+	if (hasSingleKey(value, "$uint8array")) {
+		return new Uint8Array(Buffer.from(value.$uint8array, "base64"));
 	}
 
 	// our encodeJson converts Map objects to encoded key/value pair arrays — non-string entries are { $undefined } wrappers for function/symbol keys/values, restored by the post-parse walk below

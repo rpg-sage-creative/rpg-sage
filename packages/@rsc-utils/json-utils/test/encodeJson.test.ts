@@ -71,6 +71,42 @@ describe("encodeJson", () => {
 		expect(encodeJson([undefined, 1])).toBe('[{"$undefined":"undefined"},1]');
 	});
 
+	// Buffer/Uint8Array stringify as { "0":104, ... } — they wrap as base64 for lossless decodeJson restore
+
+	test("encodeJson wraps a top-level Buffer as { $buffer }", () => {
+		expect(encodeJson(Buffer.from("hi"))).toBe(JSON.stringify({ $buffer:"aGk=" }));
+	});
+
+	test("encodeJson wraps a top-level Uint8Array as { $uint8array }", () => {
+		expect(encodeJson(new Uint8Array([104, 105]))).toBe(JSON.stringify({ $uint8array:"aGk=" }));
+	});
+
+	test("encodeJson wraps an empty Buffer", () => {
+		expect(encodeJson(Buffer.alloc(0))).toBe(JSON.stringify({ $buffer:"" }));
+	});
+
+	test("encodeJson wraps Buffer and Uint8Array properties", () => {
+		expect(encodeJson({ a:"Apple", b:Buffer.from("hi"), c:new Uint8Array([104, 105]) })).toBe(JSON.stringify({ a:"Apple", b:{ $buffer:"aGk=" }, c:{ $uint8array:"aGk=" } }));
+	});
+
+	test("encodeJson wraps binary data inside arrays", () => {
+		expect(encodeJson([Buffer.from("hi"), new Uint8Array([104, 105])])).toBe(JSON.stringify([{ $buffer:"aGk=" }, { $uint8array:"aGk=" }]));
+	});
+
+	test("encodeJson encodes only a Uint8Array view's own window", () => {
+		const backing = new Uint8Array([0, 104, 105, 0]);
+		expect(encodeJson(backing.subarray(1, 3))).toBe(JSON.stringify({ $uint8array:"aGk=" }));
+	});
+
+	test("encodeJson leaves a $buffer string property alone", () => {
+		expect(encodeJson({ a:"Apple", $buffer:"aGk=" })).toBe(JSON.stringify({ a:"Apple", $buffer:"aGk=" }));
+	});
+
+	test("encodeJson encodes repeated Buffer references as { $ref }", () => {
+		const shared = Buffer.from("hi");
+		expect(encodeJson({ a:shared, b:shared })).toBe('{"a":{"$buffer":"aGk="},"b":{"$ref":"a"}}');
+	});
+
 	// Maps wrap as key/value pair arrays with BOTH sides pre-encoded (raw "stunned" is not valid JSON for decodeJson)
 
 	test("encodeJson wraps a Map as { $map } of encoded key/value pairs", () => {
@@ -144,7 +180,7 @@ describe("encodeJson", () => {
 		expect(encodeJson({ a:"Apple" }, null, 2)).toBe('{\n  "a": "Apple"\n}');
 	});
 
-	// drop-in contract: for any input WITHOUT a special case in encodeJson (bigint/Date/non-finite-number/-0/undefined/$map/$set wrapping, repeated object references),
+	// drop-in contract: for any input WITHOUT a special case in encodeJson (bigint/Date/non-finite-number/-0/undefined/Buffer/Uint8Array/$map/$set wrapping, repeated object references),
 	// the output must be identical to JSON.stringify's.
 	// uniform sweep over a fixed list — one assertion per value, not distinct-case tests (escapeRegExp precedent).
 	const dropInValues:[label:string, value:unknown][] = [

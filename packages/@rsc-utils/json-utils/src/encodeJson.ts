@@ -1,3 +1,4 @@
+import { Buffer } from "node:buffer";
 import { isDate } from "node:util/types";
 import { isNonNullEncodableObject } from "./internal/isNonNullEncodableObject.js";
 
@@ -10,6 +11,8 @@ import { isNonNullEncodableObject } from "./internal/isNonNullEncodableObject.js
  * - bigint to { $bigint }
  * - Date to { $date }
  * - NaN/-0/±Infinity to { $number }
+ * - Buffer to { $buffer } of base64
+ * - Uint8Array to { $uint8array } of base64
  * - Map to { $map } of encoded key/value pairs
  * - Set to { $set } of encoded values.
  * Object references are tracked with their JSON key path (dot notation, ex: "key.path"), so every repeat of the same reference — circular or not — encodes as { $ref:"key.path" } pointing at its first occurrence instead of duplicating or throwing; the root value's path is "". Dates and boxed primitives serialize by value each time.
@@ -139,6 +142,16 @@ function encodeValue(
 			if (Object.is(rawValue, -0)) {
 				return trackValue(keyPath, rawValue, { $number:"-0" }, stack, refs);
 			}
+		}
+
+		// JSON.stringify(Buffer/Uint8Array) returns { "0":104, ... } — encode as base64 so decodeJson restores the exact bytes
+		if (Buffer.isBuffer(rawValue)) {
+			return trackValue(keyPath, rawValue, { $buffer:rawValue.toString("base64") }, stack, refs);
+		}
+
+		// a Uint8Array view encodes only its own window, not the whole backing ArrayBuffer
+		if (rawValue instanceof Uint8Array) {
+			return trackValue(keyPath, rawValue, { $uint8array:Buffer.from(rawValue.buffer, rawValue.byteOffset, rawValue.byteLength).toString("base64") }, stack, refs);
 		}
 
 		// Maps are stringified as {} — keys and values both pre-encode so decodeJson receives JSON strings on both sides (raw "stunned" is not valid JSON, and wrapper-object keys would be revived twice)

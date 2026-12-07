@@ -79,6 +79,35 @@ describe("decodeJson", () => {
 		expect(decodeJson('{"x":1,"$number":"NaN"}')).toStrictEqual({ x:1, $number:"NaN" });
 	});
 
+	// single-key $buffer/$uint8array wrappers restore binary data from base64 payloads
+
+	test("decodeJson converts a top-level $buffer wrapper to a Buffer", () => {
+		const restored = decodeJson('{"$buffer":"aGk="}');
+		expect(Buffer.isBuffer(restored)).toBe(true);
+		expect((restored as Buffer).toString()).toBe("hi");
+	});
+
+	test("decodeJson converts a top-level $uint8array wrapper to a plain Uint8Array", () => {
+		const restored = decodeJson('{"$uint8array":"aGk="}');
+		expect(restored).toBeInstanceOf(Uint8Array);
+		expect(Buffer.isBuffer(restored)).toBe(false);
+		expect([...(restored as Uint8Array)]).toEqual([104, 105]);
+	});
+
+	test("decodeJson converts an empty $buffer wrapper", () => {
+		const restored = decodeJson('{"$buffer":""}');
+		expect(Buffer.isBuffer(restored)).toBe(true);
+		expect((restored as Buffer).length).toBe(0);
+	});
+
+	test("decodeJson does not unwrap $buffer alongside other keys", () => {
+		expect(decodeJson('{"x":1,"$buffer":"aGk="}')).toStrictEqual({ x:1, $buffer:"aGk=" });
+	});
+
+	test("decodeJson leaves a $uint8array wrapper with a non-string value unconverted", () => {
+		expect(decodeJson('{"$uint8array":5}')).toStrictEqual({ $uint8array:5 });
+	});
+
 	test("decodeJson preserves null values", () => {
 		const text = JSON.stringify({ a:"Apple", b:null });
 		expect(decodeJson(text)).toStrictEqual({ a:"Apple", b:null });
@@ -153,6 +182,59 @@ describe("decodeJson encodeJson round-trips", () => {
 		const restored = decodeJson<Map<string, any>>(encodeJson(map));
 		expect(restored.get("o").d).toBeInstanceOf(Date);
 		expect(typeof restored.get("a")[1]).toBe("bigint");
+	});
+
+	// binary data round-trips with exact bytes and constructor identity
+
+	test("a Buffer round-trips as a Buffer with identical bytes", () => {
+		const buffer = Buffer.from([0, 1, 254, 255]);
+		const restored = decodeJson<Buffer>(encodeJson(buffer));
+		expect(Buffer.isBuffer(restored)).toBe(true);
+		expect(restored.equals(buffer)).toBe(true);
+	});
+
+	test("a Uint8Array round-trips as a plain Uint8Array", () => {
+		const bytes = new Uint8Array([104, 105]);
+		const restored = decodeJson<Uint8Array>(encodeJson(bytes));
+		expect(restored.constructor).toBe(Uint8Array);
+		expect(Buffer.isBuffer(restored)).toBe(false);
+		expect([...restored]).toEqual([104, 105]);
+	});
+
+	test("a Uint8Array view round-trips only its own window", () => {
+		const backing = new Uint8Array([0, 104, 105, 0]);
+		const restored = decodeJson<Uint8Array>(encodeJson(backing.subarray(1, 3)));
+		expect([...restored]).toEqual([104, 105]);
+	});
+
+	test("Buffers inside Maps, Sets, and arrays round-trip", () => {
+		const buffer = Buffer.from("hi");
+		const object = { m:new Map([["b", buffer]]), s:new Set([buffer]), a:[buffer] };
+		const restored = decodeJson<{ m:Map<string, Buffer>, s:Set<Buffer>, a:Buffer[] }>(encodeJson(object));
+		expect(restored.m.get("b")?.equals(buffer)).toBe(true);
+		expect([...restored.s][0].equals(buffer)).toBe(true);
+		expect(restored.a[0].equals(buffer)).toBe(true);
+	});
+
+	test("a shared Buffer reference round-trips back to a single reference", () => {
+		const shared = Buffer.from("hi");
+		const restored = decodeJson<{ a:Buffer, b:Buffer }>(encodeJson({ a:shared, b:shared }));
+		expect(restored.a.equals(shared)).toBe(true);
+		expect(restored.b).toBe(restored.a);
+
+		// and cloneJson preserves the Buffer with its sharing instead of degrading it to an indexed object
+		const cloned = cloneJson<{ a:Buffer, b:Buffer }>({ a:shared, b:shared });
+		expect(cloned.a.equals(shared)).toBe(true);
+		expect(cloned.b).toBe(cloned.a);
+	});
+
+	test("a Buffer inside a circular structure round-trips without throwing", () => {
+		const buffer = Buffer.from("hi");
+		const circular:{ self?:unknown, b:Buffer } = { b:buffer };
+		circular.self = circular;
+		const restored = decodeJson<{ self:any, b:Buffer }>(encodeJson(circular));
+		expect(restored.self).toBe(restored);
+		expect(restored.b.equals(buffer)).toBe(true);
 	});
 
 	// { $undefined } is restored by a post-parse walk — reviver returns would delete keys and null array slots
