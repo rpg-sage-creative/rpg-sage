@@ -6,7 +6,7 @@ import { afterAll, beforeAll, describe, expect, test } from "vitest";
 // TYPING GAP: @internal exports are stripped from the emitted .d.ts; runtime build is complete.
 import * as internal from "../../../build/pdf/internal/index.js";
 
-const { inspectPdf, repairPdf } = internal as any;
+const { inspectPdf, parsePdf, repairPdf } = internal as any;
 
 const fixture = (name: string) => readFileSync(fileURLToPath(new URL(`../in/${name}`, import.meta.url)));
 
@@ -40,7 +40,7 @@ describe("pdf", () => {
 				const repairedPath = join(scratch, "Tjut-repaired.pdf");
 				writeFileSync(repairedPath, buffer);
 
-				const { json, parser } = await internal.parsePdf(repairedPath);
+				const { json, parser } = await parsePdf(repairedPath);
 				expect(json.Pages.length).toBe(4);
 				const fields = parser.getAllFieldData();
 				expect(fields.length).toBeGreaterThan(100); // AcroForm /V values survive; only rendering was lost

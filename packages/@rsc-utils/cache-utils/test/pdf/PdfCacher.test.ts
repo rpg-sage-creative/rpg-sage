@@ -77,15 +77,17 @@ describe("pdf", () => {
 				// error escapes an uncaught .then callback, so neither dataReady nor dataError ever fires).
 				// Inspection neutralizes them before caching; the document then parses with its data intact.
 				const manager = await PdfCacher.createManager(toTestFileUrl("Tjut!.pdf"));
-				expect(manager.json?.Pages?.length).toBe(4);
-				expect(manager.fields.isEmpty).toBe(false);
+				expect(manager).toBeDefined();
+				expect(manager!.json?.Pages?.length).toBe(4);
+				expect(manager!.fields.isEmpty).toBe(false);
 			}, 15*1000);
 
 			test("PdfCacher.read repairs through xref streams and compressed annotation dicts", async () => {
 				// Nitrobytev2.pdf is PDF 1.5+: xref streams, and its /AP dicts hide inside ObjStm object
 				// streams. Detection still finds and neutralizes the appearance damage.
 				const manager = await PdfCacher.createManager(toTestFileUrl("Nitrobytev2.pdf"));
-				expect(manager.json?.Pages?.length).toBe(2);
+				expect(manager).toBeDefined();
+				expect(manager!.json?.Pages?.length).toBe(2);
 			}, 15*1000);
 
 			test("PdfCacher.readFields repairs corrupt fixtures", async () => {
@@ -165,7 +167,8 @@ describe("pdf", () => {
 			test("unreachable endpoints fall back to the main thread", async () => {
 				PdfCacher.setEndpoint("http://127.0.0.1:1");
 				const manager = await PdfCacher.createManager(toTestFileUrl("Tjut!.pdf"));
-				expect(manager.json?.Pages?.length).toBe(4);
+				expect(manager).toBeDefined();
+				expect(manager!.json?.Pages?.length).toBe(4);
 			}, 15*1000);
 
 			test("an in-process server parses over http and destroys cleanly", async () => {
@@ -239,7 +242,8 @@ describe("pdf", () => {
 				const flakyServer = flaky(1);
 				try {
 					const manager = await PdfCacher.createManager(flakyServer.url);
-					expect(manager.json?.Pages?.length).toBe(4);
+					expect(manager).toBeDefined();
+					expect(manager!.json?.Pages?.length).toBe(4);
 					expect(flakyServer.requests()).toBe(2);
 				}finally {
 					await flakyServer.close();
@@ -284,7 +288,8 @@ describe("pdf", () => {
 				const flakyServer = flaky(2);
 				try {
 					const manager = await PdfCacher.createManager(flakyServer.url);
-					expect(manager.json?.Pages?.length).toBe(4);
+					expect(manager).toBeDefined();
+					expect(manager!.json?.Pages?.length).toBe(4);
 					expect(flakyServer.requests()).toBe(3);
 				}finally {
 					await flakyServer.close();
