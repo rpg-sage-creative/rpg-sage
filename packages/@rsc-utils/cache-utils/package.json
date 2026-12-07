@@ -17,6 +17,7 @@
 		"@rsc-utils/id-utils": "workspace:",
 		"@rsc-utils/json-utils": "workspace:",
 		"@rsc-utils/logger-utils": "workspace:",
+		"@rsc-utils/number-utils": "workspace:",
 		"@rsc-utils/progress-utils": "workspace:",
 		"@rsc-utils/type-utils": "workspace:",
 		"exifreader": "^4.36.2",

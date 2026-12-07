@@ -1,3 +1,4 @@
+import { numberOrUndefined } from "@rsc-utils/number-utils";
 import type { Optional } from "@rsc-utils/type-utils";
 import ExifReader, { type Tags } from "exifreader";
 
@@ -24,8 +25,8 @@ export function bufferToMetadata(buffer: Optional<Buffer>): ImageMetadata | unde
 	if (!tags) return undefined;
 
 	const type = tags["FileType"]?.value as ImageType;
-	const width = tags["Image Width"]?.value ?? tags["ImageWidth"]?.value;
-	const height = tags["Image Height"]?.value ?? tags["ImageHeight"]?.value;
+	const width = numberOrUndefined(tags["Image Width"]?.value ?? tags["ImageWidth"]?.value);
+	const height = numberOrUndefined(tags["Image Height"]?.value ?? tags["ImageHeight"]?.value);
 
 	if (!type || !width || !height) return undefined;
 
