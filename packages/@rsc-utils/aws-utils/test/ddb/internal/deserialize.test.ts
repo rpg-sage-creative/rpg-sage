@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import type { AttributeValue } from "@aws-sdk/client-dynamodb";
-import { testing } from "../../../build/index.js";
+import { testing } from "../../../build/ddb/internal/testing.js";
 
 const { serialize, deserialize, deserializeObject } = testing;
 

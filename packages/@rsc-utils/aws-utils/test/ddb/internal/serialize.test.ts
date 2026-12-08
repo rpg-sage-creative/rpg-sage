@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { testing } from "../../../build/index.js";
+import { testing } from "../../../build/ddb/internal/testing.js";
 
 const { serialize, serializeKey } = testing;
 
