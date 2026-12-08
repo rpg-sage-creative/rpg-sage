@@ -6,23 +6,31 @@ import { DiceGroup } from "../dice/dice/DiceGroup.js";
 
 const allTables: { [key: string]: Table<TableItem> } = {};
 
-export interface ITable {
+/** Base data object for rolling on tables. */
+export type RollableTable = {
+	/** the items that make up the table */
+	items: RollableTableItem[];
+	/** a unique identifier, such as: "Table 1-1" */
 	name: string;
-	items: ITableItem[];
+	/** the unique identifier of the table to roll next */
 	next: OrNull<string>;
 }
 
-// Table
-/**************************************************************************************************/
-export class Table<TI extends TableItem> implements ITable {
+/**
+ * This table represents rolling on RPG tables, such as treasure or weather tables.
+ * Table.name is a unique identifier, such as: "Table 1-1".
+ * Table.next is the Table.name to roll on after rolling on this table.
+ * Each item represents an entry in the table.
+ */
+export class Table<TI extends TableItem> implements RollableTable {
 	public items: TI[];
 	public name: string;
 	public next: OrNull<string>;
 
-	public constructor(table: ITable);
+	public constructor(table: RollableTable);
 	public constructor(name: string, items: TI[]);
 	public constructor(name: string, items: TI[], next: Optional<string>);
-	public constructor(tableOrName: string | ITable, items?: TI[], next?: Optional<string>) {
+	public constructor(tableOrName: string | RollableTable, items?: TI[], next?: Optional<string>) {
 		if (typeof(tableOrName) === "string") {
 			this.name = tableOrName;
 			this.items = items ?? [];
@@ -35,8 +43,8 @@ export class Table<TI extends TableItem> implements ITable {
 		allTables[this.name] = this;
 	}
 
-	protected createTableItem(tableItem: ITableItem): TI {
-		return <TI>new TableItem(tableItem);
+	protected createTableItem(tableItem: RollableTableItem): TI {
+		return new TableItem(tableItem) as TI;
 	}
 	protected createTableResults(count: number): TableResults<TI> {
 		return new TableResults(this, count);
@@ -78,21 +86,28 @@ export class Table<TI extends TableItem> implements ITable {
 	}
 }
 
-export interface ITableItem {
+/** Base table item data object for rolling on tables. */
+export type RollableTableItem = {
+	/** highest number you can roll and get this result, paired with `low`, cannot be set if `spread` is set */
 	high: number;
 	label: OrNull<string>;
+	/** lowest number you can roll and get this result, paired with `high`, cannot be set if `spread` is set */
 	low: number;
 	next: OrNull<string>;
 	nextDice: OrNull<string>;
 	nextTimes: OrNull<string>;
+	/** represents the portion of total possible roll values that can get this result; "1-2" is a spread of 2; "2-4" is a spread of 3 */
 	spread: number;
 	text: OrNull<string>;
+	/** is this a unique result, only allowed once */
 	unique: boolean;
 }
 
-// TableItem
-/**************************************************************************************************/
-export class TableItem implements ITableItem {
+/**
+ * This item populate rollable RPG tables.
+ * They can be combined to indicate what results are rolled as well as which table to roll on next.
+ */
+export class TableItem implements RollableTableItem {
 	public high: number = 0;
 	public label: OrNull<string> = null;
 	public low: number = 0;
@@ -104,7 +119,7 @@ export class TableItem implements ITableItem {
 	public unique: boolean = false;
 
 	public constructor();
-	public constructor(tableItem: ITableItem);
+	public constructor(tableItem: RollableTableItem);
 	public constructor(spread: number, label: Optional<string>);
 	public constructor(spread: number, label: Optional<string>, text: Optional<string>);
 	public constructor(tableItemOrSpread?: any, label?: Optional<string>, text?: Optional<string>) {
@@ -131,14 +146,14 @@ export class TableItem implements ITableItem {
 	}
 }
 
-// NextTableInfo
-/**************************************************************************************************/
-export interface INextTableInfoItem {
+/** Parsed content that helps navigate between tables. */
+export type NextTableInfoItem = {
 	tableName: string;
 	dice: TDice;
 	times: number;
 	descriptor: OrNull<string>;
 }
+
 function subtractSecondValue(table: NextTableInfo, neg: boolean): void {
 	// Some Items say: 1d4 items, 1d3-1 of which are blah. so you subtract the values and roll on two tables
 	const second = table.items[1]!;
@@ -146,8 +161,9 @@ function subtractSecondValue(table: NextTableInfo, neg: boolean): void {
 		table.items[0]!.times -= second.times;
 	}
 }
+
 export class NextTableInfo {
-	public items: INextTableInfoItem[] = [];
+	public items: NextTableInfoItem[] = [];
 
 	public constructor(targets: string);
 	public constructor(targets: string, dice: Optional<string>);
@@ -190,7 +206,7 @@ export class NextTableInfo {
 	public roll<TRI extends TableResultsItem<TableItem>>(): TRI[] {
 		const nextItems = this.items,
 			items: TRI[] = [];
-		let nextItem: INextTableInfoItem,
+		let nextItem: NextTableInfoItem,
 			nextTable: Table<TableItem>,
 			nextResults: TRI,
 			itemIndex = 0,
@@ -214,8 +230,7 @@ export class NextTableInfo {
 
 }
 
-// TableResults
-/**************************************************************************************************/
+/** The results of rolling on a rollable RPG table. */
 export class TableResults<TI extends TableItem> {
 	public items: TableResultsItem<TI>[] = [];
 	public rolls: number;
@@ -239,8 +254,7 @@ export class TableResults<TI extends TableItem> {
 	}
 }
 
-// TableResultsItem
-/**************************************************************************************************/
+/** A single result item from rolling on a rollable RPG table. */
 export class TableResultsItem<TI extends TableItem> {
 	public descriptor: OrNull<string> = null;
 	public item: OrNull<TI>;
