@@ -219,6 +219,154 @@ describe("aws", () => {
 			}, timeout);
 
 		});
+
+		describe("DdbTable // serialize round-trips (all types)", () => {
+
+			const objectType = "RoundTrip";
+			const getDdbTable = () => initDdbTable(objectType);
+
+			// fixed digit-string ids satisfy the RepoId snowflake template without a generator —
+			// the annotation keeps them from widening to string inside the item literals
+			const primitivesId: RepoId = "1000000000000000001";
+			const collectionsId: RepoId = "1000000000000000002";
+			const binaryId: RepoId = "1000000000000000003";
+			const referencesId: RepoId = "1000000000000000004";
+			const circularId: RepoId = "1000000000000000005";
+			const listId: RepoId = "1000000000000000006";
+
+			const date = new Date("2020-06-01T12:34:56.789Z");
+
+			test(`ddbTable.ensure()`, async () => {
+				const ddbTable = await getDdbTable();
+				expect(await ensure(ddbTable)).toBe(true);
+			}, timeout);
+
+			test(`primitives and wrappers round-trip through the wire`, async () => {
+				const ddbTable = await getDdbTable();
+
+				const item = {
+					id:primitivesId,
+					objectType,
+					nullValue:null,
+					trueValue:true,
+					falseValue:false,
+					emptyString:"",
+					string:"hello \"world\"",
+					integer:42,
+					decimal:-1.25,
+					negativeZero:-0,
+					notANumber:NaN,
+					positiveInfinity:Infinity,
+					negativeInfinity:-Infinity,
+					bigint:12345678901234567890n,
+					undefinedValue:undefined,
+					date,
+					boxedString:new String("boxed"),
+					boxedNumber:new Number(5),
+					boxedBoolean:new Boolean(true),
+				};
+
+				expect(await ddbTable.save(item)).toBe(true);
+
+				const fetched = await ddbTable.get<any>(primitivesId);
+				expect(fetched).toStrictEqual({
+					...item,
+					// boxed primitives come back by value — the convention JSON shares
+					boxedString:"boxed",
+					boxedNumber:5,
+					boxedBoolean:true,
+				});
+
+				// identity-level checks equality alone can't prove
+				expect(Object.is(fetched.negativeZero, -0)).toBe(true);
+				expect(Number.isNaN(fetched.notANumber)).toBe(true);
+			}, timeout);
+
+			test(`collections round-trip through the wire`, async () => {
+				const ddbTable = await getDdbTable();
+
+				const item = {
+					id:collectionsId,
+					objectType,
+					nested:{ list:[1, "two", null, true], deep:{ deeper:{ value:"x" } } },
+					arrayWithUndefined:[undefined, 1],
+					stringSet:new Set(["a", "b"]),       // native SS
+					numberSet:new Set([1, 2]),           // native NS
+					mixedSet:new Set([1, "two", date]),  // $set with a Date member
+					specialSet:new Set([NaN]),           // $set fall-through — NS can't carry NaN (node's Set also normalizes -0 to +0, so it can never appear as a member)
+					emptySet:new Set(),                  // $set with an empty L
+					dateMap:new Map<unknown, unknown>([[date, 1n], ["k", undefined], [NaN, "v"]]),
+					emptyMap:new Map(),
+				};
+
+				expect(await ddbTable.save(item)).toBe(true);
+
+				const fetched = await ddbTable.get<any>(collectionsId);
+				expect(fetched).toStrictEqual(item);
+
+				const special = [...fetched.specialSet];
+				expect(special.some((value:unknown) => Number.isNaN(value))).toBe(true);
+			}, timeout);
+
+			test(`binary round-trips — plain Uint8Array widens to Buffer on the way back`, async () => {
+				const ddbTable = await getDdbTable();
+
+				const buffer = Buffer.from([0, 1, 254, 255]);
+				const bytes = new Uint8Array([104, 105]);
+				const backing = new Uint8Array([9, 104, 105, 9]);
+				const view = backing.subarray(1, 3);
+
+				expect(await ddbTable.save({ id:binaryId, objectType, buffer, bytes, view, emptyBuffer:Buffer.alloc(0) })).toBe(true);
+
+				const fetched = await ddbTable.get<any>(binaryId);
+				expect(Buffer.isBuffer(fetched.buffer)).toBe(true);
+				expect(fetched.buffer.equals(buffer)).toBe(true);
+
+				// the documented divergence: B carries no subtype marker, so a plain Uint8Array comes back as a Buffer
+				expect(Buffer.isBuffer(fetched.bytes)).toBe(true);
+				expect([...fetched.bytes]).toStrictEqual([104, 105]);
+
+				// the view encodes only its own window
+				expect([...fetched.view]).toStrictEqual([104, 105]);
+
+				expect(Buffer.isBuffer(fetched.emptyBuffer)).toBe(true);
+				expect(fetched.emptyBuffer.length).toBe(0);
+			}, timeout);
+
+			test(`shared references and cycles restore as real identity`, async () => {
+				const ddbTable = await getDdbTable();
+
+				// DDB doesn't guarantee M member order — the two-pass ref resolver must not depend on it
+				const shared = { x:1 };
+				expect(await ddbTable.save({ id:referencesId, objectType, a:shared, b:shared })).toBe(true);
+
+				const fetched = await ddbTable.get<{ id:RepoId; objectType:string; a:any; b:any }>(referencesId);
+				expect(fetched!.b).toBe(fetched!.a);
+				expect(fetched!.a).toStrictEqual({ x:1 });
+
+				// a cycle back to the item root
+				const circular:any = { id:circularId, objectType };
+				circular.self = circular;
+				expect(await ddbTable.save(circular)).toBe(true);
+
+				const fetchedCircular = await ddbTable.get<{ id:RepoId; objectType:string; self:any }>(circularId);
+				expect(fetchedCircular!.self).toBe(fetchedCircular);
+
+				// a cycle through an array
+				const listItem:any = { id:listId, objectType };
+				listItem.list = [listItem];
+				expect(await ddbTable.save(listItem)).toBe(true);
+
+				const fetchedList = await ddbTable.get<{ id:RepoId; objectType:string; list:any[] }>(listId);
+				expect(fetchedList!.list[0]).toBe(fetchedList);
+			}, timeout);
+
+			test(`ddbTable.drop()`, async () => {
+				const ddbTable = await getDdbTable();
+				expect(await drop(ddbTable)).toBe(true);
+			}, timeout);
+
+		});
 	});
 });
 

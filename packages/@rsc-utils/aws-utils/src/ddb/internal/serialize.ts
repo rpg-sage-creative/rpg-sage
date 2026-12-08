@@ -2,13 +2,111 @@ import type { AttributeValue } from "@aws-sdk/client-dynamodb";
 import { isDate } from "util/types";
 import type { BatchRequestKey, RepoItem } from "../types.js";
 
-/** attempts to serialize arrays and sets. returns undefined if the value is neither */
-function serializeArrayOrSet(value: unknown): AttributeValue | undefined {
-	if (Array.isArray(value)) {
-		return { L:value.map(serialize) };
+/** Tracks the first-occurrence key path of every referenceable object, mirroring encodeJson's ref map */
+type SerializeState = {
+	/** <object, keyPath> of first occurrences */
+	refs: Map<object, string>;
+};
+
+/**
+ * Mirrors json-utils's isNonNullEncodableObject: reference identity survives encoding.
+ * Dates and boxed primitives serialize by value, so they are excluded; null's type is "object", so it is excluded too.
+ */
+function isRefTrackable(value: unknown): value is object {
+	return value !== null
+		&& typeof(value) === "object"
+		&& !isDate(value)
+		&& !(
+			value instanceof String
+			|| value instanceof Number
+			|| value instanceof Boolean
+		);
+}
+
+/** Mirrors encodeJson's key-path join: the root path is "" and its children are bare keys */
+function joinPath(parent: string, key: string | number): string {
+	return parent === "" ? String(key) : `${parent}.${key}`;
+}
+
+/** The four payloads the { $number } wrapper carries — the numbers an N member cannot represent */
+function numberPayload(value: number): string {
+	if (Number.isNaN(value)) return "NaN";
+	else if (Object.is(value, -0)) return "-0";
+	else if (value === Infinity) return "Infinity";
+	else return "-Infinity";
+}
+
+/**
+ * Serializes a value into DynamoDB's AttributeValue tree, sharing encodeJson's wrapper conventions:
+ * - null to { NULL }, booleans/strings to BOOL/S, finite non-(-0) numbers to N
+ * - Uint8Array (Buffer included) to the native B type — no wrapper, DDB has a binary type
+ * - Date to { $date }, bigint to { $bigint }, undefined to { $undefined }
+ * - NaN/-0/±Infinity to { $number } — they are not valid N members
+ * - Map to { $map } of native key/value pair members, Set to SS/NS when homogeneous or { $set } otherwise
+ * - repeated references — circular or not — encode as { $ref:"key.path" } pointing at their first occurrence
+ * Functions and symbols throw: silent data loss is worse for a database write than a loud failure.
+ */
+export function serialize(value: unknown): AttributeValue {
+	return serializeWithState(value, { refs:new Map() }, "");
+}
+
+function serializeWithState(value: unknown, state: SerializeState, keyPath: string): AttributeValue {
+	// a reference we have already encoded somewhere else
+	// — encode it as { $ref } pointing at its first occurrence instead of duplicating it (or overflowing the stack when circular)
+	if (isRefTrackable(value)) {
+		const refPath = state.refs.get(value);
+
+		// the first occurrence wins — later ones encode as { $ref } and must not redirect the pointer to themselves
+		if (refPath !== undefined) {
+			return { M:{ $ref:{ S:refPath } } };
+		}
+
+		state.refs.set(value, keyPath);
 	}
+
+	if (value === null) return { NULL:true };
+
+	// boxed primitives serialize by value, like JSON does
+	if (value instanceof String) return { S:value.valueOf() };
+	if (value instanceof Number) return serializeWithState(value.valueOf(), state, keyPath);
+	if (value instanceof Boolean) return { BOOL:value.valueOf() };
+
+	// Uint8Array covers Buffer — DDB's native binary type beats any wrapper; the copy detaches from views
+	if (value instanceof Uint8Array) return { B:new Uint8Array(value) };
+
+	if (typeof(value) === "boolean") return { BOOL:value };
+	if (typeof(value) === "string") return { S:value };
+
+	if (typeof(value) === "number") {
+		// NaN, ±Infinity, and -0 are not valid N members — wrap them per the encodeJson convention
+		if (!Number.isFinite(value) || Object.is(value, -0)) {
+			return { M:{ $number:{ S:numberPayload(value) } } };
+		}
+		return { N:String(value) };
+	}
+
+	if (typeof(value) === "bigint") return { M:{ $bigint:{ S:value.toString() } } };
+
+	if (value === undefined) return { M:{ $undefined:{ S:"undefined" } } };
+
+	if (isDate(value)) return { M:{ $date:{ S:value.toISOString() } } };
+
+	if (Array.isArray(value)) {
+		return { L:value.map((member, index) => serializeWithState(member, state, joinPath(keyPath, index))) };
+	}
+
+	if (value instanceof Map) {
+		// native key/value pair members — AttributeValue space holds pairs directly, so no stunned strings are needed
+		const entries = [...value.entries()].map(([entryKey, entryValue], index) => ({
+			L:[
+				serializeWithState(entryKey, state, `${keyPath}.$map.${index}.0`),
+				serializeWithState(entryValue, state, `${keyPath}.$map.${index}.1`)
+			]
+		}));
+		return { M:{ $map:{ L:entries } } };
+	}
+
 	if (value instanceof Set) {
-		// we send an array, so convert it now
 		const values = [...value];
 
 		// track string, number, other types
@@ -35,68 +133,24 @@ function serializeArrayOrSet(value: unknown): AttributeValue | undefined {
 			return { SS:values };
 		}
 
-		// number only
-		if (types.n && !types.s && !types.o) {
+		// number only — every member must survive as a valid N, so non-finite and -0 members fall through to the $set wrapper
+		if (types.n && !types.s && !types.o && values.every(val => Number.isFinite(val as number) && !Object.is(val, -0))) {
 			return { NS:values.map(String) };
 		}
 
-		// let's just create a custom attribute for a Set
-		return serialize({ $set:values });
+		const members = values.map((member, index) => serializeWithState(member, state, `${keyPath}.$set.${index}`));
+		return { M:{ $set:{ L:members } } };
 	}
-	return undefined;
-}
 
-/** serializes the object using key/value pairs */
-function serializeObject(object: object): AttributeValue {
-	return Object.keys(object).reduce((out, key) => {
-		const value = object[key as keyof typeof object];
-		if (value !== undefined) {
-			out.M[key] = serialize(value);
+	if (typeof(value) === "object") {
+		const out: Record<string, AttributeValue> = {};
+		for (const key of Object.keys(value)) {
+			out[key] = serializeWithState((value as Record<string, unknown>)[key], state, joinPath(keyPath, key));
 		}
-		return out;
-	}, { M:{} } as any);
-}
-
-/** @internal */
-export function serialize(value: unknown): AttributeValue;
-export function serialize(value: []): AttributeValue.LMember;
-export function serialize(value: Set<number>): AttributeValue.NSMember;
-export function serialize(value: Set<string>): AttributeValue.SSMember;
-export function serialize(value: "boolean"): AttributeValue.BOOLMember;
-export function serialize(value: "number"): AttributeValue.NMember;
-export function serialize(value: "string"): AttributeValue.SMember;
-export function serialize(value: "object"): AttributeValue.MMember;
-export function serialize(value: unknown): AttributeValue {
-	// if (value === undefined) return undefined;
-
-	if (value === null) return { NULL:true }; // NOSONAR
-
-	const arrayOrSet = serializeArrayOrSet(value);
-	if (arrayOrSet !== undefined) return arrayOrSet; // NOSONAR
-
-	if (Buffer.isBuffer(value)) return { B:new Uint8Array(value) }; // NOSONAR
-
-	if (isDate(value)) {
-		return serialize({ $date:value.toISOString() });
+		return { M:out };
 	}
 
-	switch(typeof(value)) {
-		case "bigint": return serialize({ $bigint:value.toString() });
-		case "boolean": return { BOOL:value };
-		case "number": return { N:String(value) };
-		case "string": return { S:String(value) };
-
-		case "object": return serializeObject(value);
-
-		case "function": throw new Error("Cannot serialize: function");
-		case "symbol": throw new Error("Cannot serialize: symbol");
-		case "undefined": throw new Error("Cannot serialize: undefined");
-		default: throw new Error(`Cannot serialize: ${typeof(value)}`);
-
-		/*
-		BinarySet: { BS:Uint8Array[]; }
-		*/
-	}
+	throw new Error(`Cannot serialize: ${typeof(value)}`); // function, symbol
 }
 
 export function serializeKey(key: RepoItem): BatchRequestKey {

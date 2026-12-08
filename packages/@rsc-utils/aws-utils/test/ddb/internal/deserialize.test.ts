@@ -1,13 +1,8 @@
 import { describe, expect, test } from "vitest";
 import type { AttributeValue } from "@aws-sdk/client-dynamodb";
-import * as deserializeModule from "../../../build/ddb/internal/deserialize.js";
+import { testing } from "../../../build/index.js";
 
-// TYPING GAP: both exports are @internal, so stripInternal drops them from the emitted .d.ts
-// (export {}) — but the runtime exports remain.
-const { deserialize, deserializeObject } = deserializeModule as unknown as {
-	deserialize: (value: AttributeValue) => unknown;
-	deserializeObject: <T>(value: Record<string, AttributeValue>) => T;
-};
+const { serialize, deserialize, deserializeObject } = testing;
 
 describe("ddb", () => {
 	describe("deserialize", () => {
@@ -89,6 +84,81 @@ describe("ddb", () => {
 
 		});
 
+		describe("encodeJson-convention wrappers", () => {
+
+			test(`{$undefined: S} → undefined`, () => {
+				expect(deserialize({ M:{ $undefined:{ S:"undefined" } } })).toBeUndefined();
+			});
+
+			test(`{$number: S} restores the four payloads with exact identity`, () => {
+				expect(Object.is(deserialize({ M:{ $number:{ S:"-0" } } }), -0)).toBe(true);
+				expect(Number.isNaN(deserialize({ M:{ $number:{ S:"NaN" } } }) as number)).toBe(true);
+				expect(deserialize({ M:{ $number:{ S:"Infinity" } } })).toBe(Infinity);
+				expect(deserialize({ M:{ $number:{ S:"-Infinity" } } })).toBe(-Infinity);
+			});
+
+			test(`a $number payload outside the exact set stays literal`, () => {
+				expect(deserialize({ M:{ $number:{ S:"5" } } })).toStrictEqual({ $number:"5" });
+			});
+
+			test(`a wrapper look-alike with extra keys stays literal`, () => {
+				expect(deserialize({ M:{ $undefined:{ S:"undefined" }, other:{ N:"1" } } })).toStrictEqual({ $undefined:"undefined", other:1 });
+			});
+
+			test(`{$map: L} of native pairs → Map, keys and values decoded`, () => {
+				const date = new Date("2020-01-02T03:04:05.000Z");
+				expect(deserialize({ M:{ $map:{ L:[{ L:[{ S:"k" }, { N:"1" }] }, { L:[{ M:{ $date:{ S:date.toISOString() } } }, { M:{ $bigint:{ S:"7" } } }] }] } } })).toStrictEqual(
+					new Map<unknown, unknown>([["k", 1], [date, 7n]])
+				);
+			});
+
+			test(`empty {$map: L:[]} → empty Map`, () => {
+				expect(deserialize({ M:{ $map:{ L:[] } } })).toStrictEqual(new Map());
+			});
+
+		});
+
+		describe("refs", () => {
+
+			test(`a repeated object reference resolves to shared identity`, () => {
+				const decoded = deserializeObject<{ a:any, b:any }>({
+					a:{ M:{ x:{ N:"1" } } },
+					b:{ M:{ $ref:{ S:"a" } } },
+				});
+				expect(decoded.b).toBe(decoded.a);
+			});
+
+			test(`a forward reference resolves in the second pass`, () => {
+				const decoded = deserializeObject<{ a:any, b:any }>({
+					a:{ M:{ $ref:{ S:"b" } } },
+					b:{ M:{ x:{ N:"1" } } },
+				});
+				expect(decoded.a).toBe(decoded.b);
+			});
+
+			test(`an unresolvable ref stays literal`, () => {
+				expect(deserializeObject({ a:{ M:{ $ref:{ S:"nope" } } } })).toStrictEqual({ a:{ $ref:"nope" } });
+			});
+
+			test(`refs inside arrays and Sets resolve`, () => {
+				const decoded = deserializeObject<{ list:any[], s:Set<any> }>({
+					list:{ L:[{ M:{ x:{ N:"1" } } }, { M:{ $ref:{ S:"list.0" } } }] },
+					// the Set member refs across containers — a ref to the Set's own member 0 would dedupe away, since Sets hold identity
+					s:{ M:{ $set:{ L:[{ M:{ y:{ N:"2" } } }, { M:{ $ref:{ S:"list.0" } } }] } } },
+				});
+				expect(decoded.list[1]).toBe(decoded.list[0]);
+				expect([...decoded.s][1]).toBe(decoded.list[0]);
+			});
+
+			test(`a ref to the root resolves as identity`, () => {
+				const circular:{ self?:unknown } = {};
+				circular.self = circular;
+				const decoded = deserialize(serialize(circular)) as { self:any };
+				expect(decoded.self).toBe(decoded);
+			});
+
+		});
+
 		describe("objects", () => {
 
 			test(`empty M → {}`, () => {
@@ -132,6 +202,73 @@ describe("ddb", () => {
 
 			test(`empty record → {}`, () => {
 				expect(deserializeObject({})).toStrictEqual({});
+			});
+
+		});
+
+		describe("serialize → deserialize round-trips", () => {
+
+			test(`primitives, null, and undefined survive`, () => {
+				for (const value of [1, 1.5, "s", "", true, false, null, undefined]) {
+					expect(deserialize(serialize(value))).toStrictEqual(value);
+				}
+			});
+
+			test(`non-finite numbers and -0 survive with exact identity`, () => {
+				expect(Object.is(deserialize(serialize(-0)) as number, -0)).toBe(true);
+				expect(Number.isNaN(deserialize(serialize(NaN)) as number)).toBe(true);
+				expect(deserialize(serialize(Infinity))).toBe(Infinity);
+				expect(deserialize(serialize(-Infinity))).toBe(-Infinity);
+			});
+
+			test(`Date, bigint, and Buffer survive`, () => {
+				const date = new Date("2020-01-02T03:04:05.000Z");
+				expect(deserialize(serialize(date))).toStrictEqual(date);
+				expect(deserialize(serialize(12345678901234567890n))).toBe(12345678901234567890n);
+				expect(deserialize(serialize(Buffer.from([1, 2])))).toStrictEqual(Buffer.from([1, 2]));
+			});
+
+			test(`a plain Uint8Array round-trips as a Buffer — B carries no subtype marker`, () => {
+				const restored = deserialize(serialize(new Uint8Array([1, 2])));
+				expect(Buffer.isBuffer(restored)).toBe(true);
+				expect(restored).toStrictEqual(Buffer.from([1, 2]));
+			});
+
+			test(`Maps with special keys and values survive`, () => {
+				const map = new Map<unknown, unknown>([[new Date("2020-01-02T03:04:05.000Z"), 1n], ["k", undefined], [NaN, new Set([2])]]);
+				expect(deserialize(serialize(map))).toStrictEqual(map);
+			});
+
+			test(`Sets survive — homogeneous use SS/NS, special members fall through to $set`, () => {
+				expect(deserialize(serialize(new Set(["a", "b"])))).toStrictEqual(new Set(["a", "b"]));
+				expect(deserialize(serialize(new Set([1, 2])))).toStrictEqual(new Set([1, 2]));
+				expect(deserialize(serialize(new Set([1, "a"])))).toStrictEqual(new Set([1, "a"]));
+				expect(deserialize(serialize(new Set([NaN])))).toStrictEqual(new Set([NaN]));
+			});
+
+			test(`nested structures survive`, () => {
+				const value = { a:[1, { b:"c" }], d:new Map([["e", new Set([new Date("2020-01-02T03:04:05.000Z")])]]), f:Buffer.from([9]) };
+				expect(deserialize(serialize(value))).toStrictEqual(value);
+			});
+
+			test(`boxed primitives round-trip by value`, () => {
+				expect(deserialize(serialize(new String("x")))).toBe("x");
+				expect(deserialize(serialize(new Number(5)))).toBe(5);
+			});
+
+			test(`shared references restore as shared identity`, () => {
+				const shared = { x:1 };
+				const restored = deserialize(serialize({ a:shared, b:shared })) as { a:any, b:any };
+				expect(restored.b).toBe(restored.a);
+			});
+
+			test(`cycles restore as real cycles`, () => {
+				const circular:{ self?:unknown, list:unknown[] } = { list:[] };
+				circular.self = circular;
+				circular.list.push(circular);
+				const restored = deserialize(serialize(circular)) as { self:any, list:any[] };
+				expect(restored.self).toBe(restored);
+				expect(restored.list[0]).toBe(restored);
 			});
 
 		});

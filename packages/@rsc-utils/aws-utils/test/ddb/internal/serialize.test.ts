@@ -1,14 +1,7 @@
 import { describe, expect, test } from "vitest";
-import type { AttributeValue } from "@aws-sdk/client-dynamodb";
-import * as serializeModule from "../../../build/ddb/internal/serialize.js";
+import { testing } from "../../../build/index.js";
 
-// TYPING GAP: the `unknown` implementation signature is @internal, so stripInternal drops it from
-// the emitted .d.ts — only the literal-name overloads ("boolean", "number", …) survive typing.
-// The runtime still accepts any value; tests cast to reach it.
-const { serialize } = serializeModule as unknown as {
-	serialize: (value: unknown) => AttributeValue;
-};
-const { serializeKey } = serializeModule;
+const { serialize, serializeKey } = testing;
 
 describe("ddb", () => {
 	describe("serialize", () => {
@@ -45,13 +38,14 @@ describe("ddb", () => {
 				expect(serialize(1.2)).toStrictEqual({ N:"1.2" });
 			});
 
-			test(`-0 stringifies to "0"`, () => {
-				expect(serialize(-0)).toStrictEqual({ N:"0" });
+			test(`-0 wraps as { $number:"-0" } — an N member cannot carry the sign`, () => {
+				expect(serialize(-0)).toStrictEqual({ M:{ $number:{ S:"-0" } } });
 			});
 
-			test(`QUIRK: NaN/Infinity serialize unchecked — DDB would reject these N members`, () => {
-				expect(serialize(NaN)).toStrictEqual({ N:"NaN" });
-				expect(serialize(Infinity)).toStrictEqual({ N:"Infinity" });
+			test(`NaN/±Infinity wrap as { $number } — they are not valid N members`, () => {
+				expect(serialize(NaN)).toStrictEqual({ M:{ $number:{ S:"NaN" } } });
+				expect(serialize(Infinity)).toStrictEqual({ M:{ $number:{ S:"Infinity" } } });
+				expect(serialize(-Infinity)).toStrictEqual({ M:{ $number:{ S:"-Infinity" } } });
 			});
 
 		});
@@ -66,13 +60,13 @@ describe("ddb", () => {
 				expect(() => serialize(Symbol("x"))).toThrow("Cannot serialize: symbol");
 			});
 
-			test(`undefined`, () => {
-				expect(() => serialize(undefined)).toThrow("Cannot serialize: undefined");
-			});
-
 		});
 
 		describe("wrapped values", () => {
+
+			test(`undefined wraps as { $undefined } instead of throwing`, () => {
+				expect(serialize(undefined)).toStrictEqual({ M:{ $undefined:{ S:"undefined" } } });
+			});
 
 			test(`Date → {$date: ISO string}`, () => {
 				const date = new Date("2020-01-02T03:04:05.000Z");
@@ -137,8 +131,74 @@ describe("ddb", () => {
 				});
 			});
 
-			test(`undefined keys are dropped, null keys serialize as NULL`, () => {
-				expect(serialize({ a:undefined, b:null })).toStrictEqual({ M:{ b:{ NULL:true } } });
+			test(`undefined keys wrap as { $undefined }, null keys serialize as NULL`, () => {
+				expect(serialize({ a:undefined, b:null })).toStrictEqual({ M:{ a:{ M:{ $undefined:{ S:"undefined" } } }, b:{ NULL:true } } });
+			});
+
+		});
+
+		describe("maps", () => {
+
+			test(`Map → {$map: L} of native key/value pair members`, () => {
+				expect(serialize(new Map([["k", 1]]))).toStrictEqual({
+					M:{ $map:{ L:[{ L:[{ S:"k" }, { N:"1" }] }] } }
+				});
+			});
+
+			test(`Map keys serialize by value — Date and bigint keys survive`, () => {
+				const date = new Date("2020-01-02T03:04:05.000Z");
+				expect(serialize(new Map([[date, 1n]]))).toStrictEqual({
+					M:{ $map:{ L:[{ L:[{ M:{ $date:{ S:date.toISOString() } } }, { M:{ $bigint:{ S:"1" } } }] }] } }
+				});
+			});
+
+			test(`empty Map → {$map: L:[]}`, () => {
+				expect(serialize(new Map())).toStrictEqual({ M:{ $map:{ L:[] } } });
+			});
+
+		});
+
+		describe("binary and boxed values", () => {
+
+			test(`plain Uint8Array → B, same as Buffer`, () => {
+				const result = serialize(new Uint8Array([1, 2])) as { B:Uint8Array; };
+				expect(result.B).toBeInstanceOf(Uint8Array);
+				expect([...result.B]).toStrictEqual([1, 2]);
+			});
+
+			test(`a Uint8Array view encodes only its own window`, () => {
+				const backing = new Uint8Array([0, 1, 2, 0]);
+				const result = serialize(backing.subarray(1, 3)) as { B:Uint8Array; };
+				expect([...result.B]).toStrictEqual([1, 2]);
+			});
+
+			test(`boxed primitives serialize by value`, () => {
+				expect(serialize(new String("x"))).toStrictEqual({ S:"x" });
+				expect(serialize(new Number(5))).toStrictEqual({ N:"5" });
+				expect(serialize(new Boolean(true))).toStrictEqual({ BOOL:true });
+			});
+
+		});
+
+		describe("references", () => {
+
+			test(`repeated references encode as { $ref } with the first occurrence's path`, () => {
+				const shared = { x:1 };
+				expect(serialize({ a:shared, b:shared })).toStrictEqual({
+					M:{ a:{ M:{ x:{ N:"1" } } }, b:{ M:{ $ref:{ S:"a" } } } }
+				});
+			});
+
+			test(`circular structures encode as { $ref } instead of overflowing the stack`, () => {
+				const circular:{ self?:unknown } = {};
+				circular.self = circular;
+				expect(serialize(circular)).toStrictEqual({ M:{ self:{ M:{ $ref:{ S:"" } } } } });
+			});
+
+			test(`a Set containing NaN or -0 falls through to the $set wrapper — NS cannot carry them`, () => {
+				expect(serialize(new Set([1, NaN]))).toStrictEqual({
+					M:{ $set:{ L:[{ N:"1" }, { M:{ $number:{ S:"NaN" } } }] } }
+				});
 			});
 
 		});
