@@ -1,7 +1,5 @@
 import { getDateStrings, getDayNames, getDaysPerMonth, getMonthNames, type DateLike, type Day, type DayName, type Month, type MonthName } from "@rsc-utils/date-utils";
 
-const DayMS = 1000 * 60 * 60 * 24;
-
 /**
  * SageDate is a DateLike that can be used to create custom dates / calendars for game worlds.
  * It behaves like a Date object, but allows for easier customization by child classes.
@@ -22,14 +20,14 @@ export class SageDate<
 	/** Expects Earth year. */
 	public constructor(year: number, month: number, date: number);
 	public constructor(dateOrYearOrMonth?: Date | number, monthOrDate?: number, date?: number) {
-		if (!dateOrYearOrMonth) {
+		if (dateOrYearOrMonth === undefined) {
 			this._ = new Date();
 		} else if (dateOrYearOrMonth instanceof Date) {
 			this._ = dateOrYearOrMonth;
 		} else {
 			this._ = new Date();
 			const year = dateOrYearOrMonth;
-			if (date) {
+			if (date !== undefined) {
 				this._.setFullYear(year, monthOrDate, date);
 			} else {
 				this._.setMonth(year, monthOrDate);
@@ -52,14 +50,18 @@ export class SageDate<
 
 	public getPrevDay(): S {
 		const cnstr = this.constructor as typeof SageDate;
-		return new cnstr(new Date(this._.getTime() - DayMS)) as S;
+		const date = new Date(this._);
+		date.setDate(date.getDate() - 1);
+		return new cnstr(date) as S;
 	}
 	public getNextDay(): S {
 		const cnstr = this.constructor as typeof SageDate;
-		return new cnstr(new Date(this._.getTime() + DayMS)) as S;
+		const date = new Date(this._);
+		date.setDate(date.getDate() + 1);
+		return new cnstr(date) as S;
 	}
 
-	public toDate(): Date { return new Date(this._.getDate()); }
+	public toDate(): Date { return new Date(this._.getTime()); }
 
 	public toString(): string {
 		return getDateStrings(this).date;
