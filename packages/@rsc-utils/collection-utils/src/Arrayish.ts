@@ -80,6 +80,9 @@ abstract class ArrayishBase<T, U extends IterableLike<T>> {
 	// 	return (this.iterableLike as ArrayLike<T>)[index];
 	// }
 
+	// public get last(): T { return this.isSet ? this.toArray().slice(-1)[0] : (this.iterableLike as ArrayLike<T>)[this.length - 1]; }
+	// public set last(value: T) { this.splice(this.length - 1, 1, value); }
+
 	/** returns the number of items in the iterableLike of this Arrayish */
 	public get length(): number {
 		return this.isSet
@@ -187,9 +190,11 @@ abstract class ArrayishBase<T, U extends IterableLike<T>> {
 	}
 
 	/** operates as Array.splice */
-	public splice(start: number, deleteCount: number): T[] {
+	public splice(start: number, deleteCount?: number): T[];
+	public splice(start: number, deleteCount: number, ...items: T[]): T[];
+	public splice(start: number, deleteCount?: number, ...items: T[]): T[] {
 		if (this.isArray) {
-			return (this.iterableLike as Array<T>).splice(start, deleteCount);
+			return (this.iterableLike as Array<T>).splice(start, deleteCount!, ...items);
 		}
 
 		// set has to be converted for splice to work
@@ -198,7 +203,7 @@ abstract class ArrayishBase<T, U extends IterableLike<T>> {
 			const thisSet = this.iterableLike as Set<T>;
 
 			// convert the set to an array to splice
-			const removed = Array.from(thisSet).splice(start, deleteCount);
+			const removed = Array.from(thisSet).splice(start, deleteCount!, ...items);
 
 			// remove items from original
 			removed.forEach(value => thisSet.delete(value));
@@ -207,7 +212,7 @@ abstract class ArrayishBase<T, U extends IterableLike<T>> {
 		}
 
 		// ArrayLike may not have the slice function, so use it via the prototype
-		return Array.prototype.splice.call(this.iterableLike as ArrayLike<T>, start, deleteCount);
+		return Array.prototype.splice.call(this.iterableLike as ArrayLike<T>, start, deleteCount!, ...items);
 	}
 
 	/**
