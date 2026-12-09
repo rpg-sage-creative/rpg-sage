@@ -2,6 +2,11 @@ import { getDateStrings, getDayNames, getDaysPerMonth, getMonthNames, type DateL
 
 const DayMS = 1000 * 60 * 60 * 24;
 
+/**
+ * SageDate is a DateLike that can be used to create custom dates / calendars for game worlds.
+ * It behaves like a Date object, but allows for easier customization by child classes.
+ * It also includes a few helpers, like isToday(), nextDay(), and prevDay().
+ */
 export class SageDate<
 		S extends SageDate<any, any, any, any, any>,
 		T extends number = Day,
