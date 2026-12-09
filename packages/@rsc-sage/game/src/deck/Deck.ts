@@ -1,4 +1,5 @@
 import type { CardBase, DeckCore, DeckType } from "@rsc-sage/data";
+import { resolveId } from "@rsc-utils/class-utils";
 import { generateSnowflake, type Snowflake } from "@rsc-utils/id-utils";
 import { Logger } from "@rsc-utils/logger-utils";
 import { randomItems, shuffle } from "@rsc-utils/random-utils";
@@ -33,51 +34,93 @@ export type DeckPlayArgs<From extends StackKey = StackKey, To extends StackKey =
 	| { from:From; to:To; fromWhere:FromWhere; toWhere:ToWhere; indexes?:never; cardIds?:never; randomCount?:never; count?:number; upTo?:never; }
 	| { from:From; to:To; fromWhere:FromWhere; toWhere:ToWhere; indexes?:never; cardIds?:never; randomCount?:never; count?:never; upTo?:number; };
 
+export type DeckPlayResults = {
+	/** the stack the cards were moved from */
+	fromStack: DeckStack;
+	/** the stack the cards were moved to */
+	toStack: DeckStack;
+	/** the cards played */
+	played: CardBase[];
+	/** were they played from the top or bottom of the stack? */
+	fromWhere: StackWhereKey;
+	/** were they played to the top or bottom of the stack? */
+	toWhere: StackWhereKey;
+};
+
 export type DeckDrawArgs = { count:number; upTo?:never; } | { count?:never; upTo:number; };
 
+const stackKeys = ["discardPile", "drawPile", "hand", "spread"] as const;
+
+/** lazily built per-deckType card lookup so resolution is O(1) instead of a linear scan */
+const cardLookups = new Map<DeckType, Map<string|number, CardBase>>();
+
+function getCardLookup(deckType: DeckType): Map<string|number, CardBase> {
+	let lookup = cardLookups.get(deckType);
+	if (!lookup) {
+		// first-wins insertion across id, name, and code replicates Array.find's deck-order semantics
+		lookup = new Map();
+		for (const card of getCards(deckType)) {
+			if (!lookup.has(card.id)) lookup.set(card.id, card);
+			if (!lookup.has(card.name)) lookup.set(card.name, card);
+			if (!lookup.has(card.code)) lookup.set(card.code, card);
+		}
+		cardLookups.set(deckType, lookup);
+	}
+	return lookup;
+}
+
 /** becuase we use ordinals to select cards in hand/spread we need to reverse their slice args @todo decide if this is the right choice or not */
-function getSliceArgs(count: number, where: StackWhereKey) {
-	return where === "top" ? { start:0, end:count } : { start:-1 * count, end:undefined };
+function getSliceArgs(count: number, where: StackWhereKey): { start:number; end:number|undefined } {
+	return where === "top"
+		? { start:0, end:count }
+		: { start:-1 * count, end:undefined };
 }
 
 export class Deck {
 	public constructor(protected core: DeckCore) { }
 
-	public get cardCount() { return this.core.cardCount; }
+	public get cardCount(): number { return this.core.cardCount; }
 
-	public get discardPile() { return this.core.discardPile ?? (this.core.discardPile = []); }
+	public get discardPile(): number[] { return this.core.discardPile ??= []; }
 	public get discardPileCount(): number { return this.discardPile.length; }
 
-	public get drawPile() { return this.core.drawPile ?? (this.core.drawPile = []); }
+	public get drawPile(): number[] { return this.core.drawPile ??= []; }
 	public get drawPileCount(): number { return this.drawPile.length; }
 
-	public get hand() { return this.core.hand ?? (this.core.hand = []); }
-	public get handCards() { return this.getStack("hand").cards; }
+	public get hand(): number[] { return this.core.hand ??= []; }
+	public get handCards(): StackCard[] { return this.getStack("hand").cards; }
 	public get handCardsCount(): number { return this.hand.length; }
 
-	public get id() { return this.core.id; }
+	public get id(): Snowflake { return this.core.id; }
 
-	public get isClean() { return this.drawPile.length === this.cardCount && this.drawPile.every(((value, index) => value === index)); }
+	public get isClean(): boolean { return this.drawPile.length === this.cardCount && this.drawPile.every(((value, index) => value === index)); }
 
-	public get messageId() { return this.core.messageId; }
+	public get messageId(): Snowflake | undefined { return this.core.messageId; }
 	public set messageId(messageId: Snowflake | undefined) { this.core.messageId = messageId; }
 
-	public get spread() { return this.core.spread ?? (this.core.spread = []); }
-	public get spreadCards() { return this.getStack("spread").cards; }
+	public get spread(): number[] { return this.core.spread ??= []; }
+	public get spreadCards(): StackCard[] { return this.getStack("spread").cards; }
 	public get spreadCardsCount(): number { return this.spread.length; }
 
-	public audit() {
-		const cards = getCards(this.core.type);
-		// no cards is bad ... incorrect deck size is bad
-		if (!cards.length || this.core.cardCount !== cards.length) return false;
+	/** Returns true if the deck contains a complete set of cards for the given deck type. */
+	public audit(): boolean {
+		// get a fresh deck for comparison
+		const cleanCards = getCards(this.core.type);
 
-		// compare card ids to ensure a proper deck
-		const cleanDeck = cards.map(({ id }) => id);
-		const thisDeck = ([] as number[]).concat(this.discardPile).concat(this.drawPile).concat(this.hand).concat(this.spread).sort();
-		return thisDeck.join(",") !== cleanDeck.join(",");
+		// no cards is bad ... incorrect deck size is bad
+		if (!cleanCards.length || this.core.cardCount !== cleanCards.length) return false;
+
+		// get ids for this deck across all piles
+		const thisDeckIds = this.discardPile.concat(this.drawPile, this.hand, this.spread);
+
+		// the raw total catches duplicates and losses that a set alone would miss
+		if (thisDeckIds.length !== cleanCards.length) return false;
+
+		const idSet = new Set(thisDeckIds);
+		return cleanCards.every(({ id }) => idSet.has(id));
 	}
 
-	public canPlay<From extends StackKey = StackKey, To extends StackKey = StackKey>(args: DeckPlayArgs<From, To>) {
+	public canPlay<From extends StackKey = StackKey, To extends StackKey = StackKey>(args: DeckPlayArgs<From, To>): boolean {
 		const fromStack = this[args.from];
 		const toStack = this[args.to];
 
@@ -86,10 +129,10 @@ export class Deck {
 		}
 
 		if (args.cardIds) {
-			return args.cardIds.every(cardId => fromStack.includes(cardId)) ?? false;
+			return args.cardIds.every(cardId => fromStack.includes(cardId));
 
 		}else if (args.indexes) {
-			return args.indexes.every(index => index >= 0 && index < fromStack.length) ?? false;
+			return args.indexes.every(index => index >= 0 && index < fromStack.length);
 
 		}else if ("randomCount" in args) {
 			const randomCount = args.randomCount ?? 0;
@@ -97,7 +140,7 @@ export class Deck {
 
 		}else if ("upTo" in args) {
 			const upTo = args.upTo ?? 0;
-			return upTo > 0 && fromStack.length >= 0;
+			return upTo > 0 && toStack.length < upTo && fromStack.length > 0;
 
 		}else if ("count" in args) {
 			const count = args.count ?? 0;
@@ -108,9 +151,10 @@ export class Deck {
 		}
 	}
 
-	/** Gets a card's info based on card name, code, or id. */
-	public findCard(cardValue: string | number): StackCard;
-	public findCard(cardValue: string | number, stackKey: StackKey): StackCard | undefined;
+	/**
+	 * Gets a card's info based on card name, code, or id.
+	 * If `stackKey` is given, the card is only returned if it is in the corresponding stack.
+	 */
 	public findCard(cardValue: string | number, stackKey?: StackKey): StackCard | undefined {
 		const cardBase = Deck.findCard(this.core.type, cardValue);
 		if (!cardBase) return undefined;
@@ -126,7 +170,6 @@ export class Deck {
 
 		if (stackKey) return findInStack(stackKey);
 
-		const stackKeys = ["discardPile", "drawPile", "hand", "spread"] as StackKey[];
 		for (const key of stackKeys) {
 			const stackCard = findInStack(key);
 			if (stackCard) return stackCard;
@@ -147,7 +190,7 @@ export class Deck {
 	}
 
 	/** @returns played cards */
-	public play<From extends StackKey = StackKey, To extends StackKey = StackKey>(args: DeckPlayArgs<From, To>) {
+	public play<From extends StackKey = StackKey, To extends StackKey = StackKey>(args: DeckPlayArgs<From, To>): DeckPlayResults {
 		const { fromWhere = "top", toWhere = "top" } = args;
 
 		if (!this.canPlay(args)) {
@@ -212,7 +255,7 @@ export class Deck {
 
 	public reset(deckType: DeckType = "English52") {
 		const { id, objectType, type = deckType } = this.core;
-		const drawPile = getCards(type).map(({id}) => id);
+		const drawPile = getCards(type).map(resolveId);
 		this.core = {
 			cardCount: drawPile.length,
 			drawPile,
@@ -223,7 +266,7 @@ export class Deck {
 		};
 	}
 
-	public shuffle(from: StackKey, to?: StackKey) {
+	public shuffle(from: StackKey, to?: StackKey): { fromStack:DeckStack; toStack:DeckStack|undefined } {
 		const { core } = this;
 		if (to) {
 			core[to] = shuffle((core[from] ?? []).concat(core[to] ?? []));
@@ -235,16 +278,16 @@ export class Deck {
 		return { fromStack:this.getStack(from), toStack:to?this.getStack(to):undefined };
 	}
 
-	public toJSON() { return this.core; }
+	public toJSON(): DeckCore { return this.core; }
 
 	/** Gets a card's info based on deckType and card name or id (index in "new deck order"). */
 	public static findCard(deckType: DeckType, card: string | number): CardBase | undefined {
-		return getCards(deckType).find(c => c.id === card || c.name === card || c.code === card);
+		return getCardLookup(deckType).get(card);
 	}
 
-	public static createDeck(type: DeckType = "English52") {
+	public static createDeck(type: DeckType = "English52"): Deck {
 		const cards = getCards(type);
-		const drawPile = cards.map(({id}) => id);
+		const drawPile = cards.map(resolveId);
 		const core: DeckCore = {
 			cardCount: cards.length,
 			drawPile,
