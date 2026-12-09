@@ -64,7 +64,7 @@ function changeFromSmaller<
 
 /**
  * @internal
- * Makes change for the given Denomination of the given Currency.
+ * Makes change for the given Denomination of the given Currency, mutating that Currency's core in place.
  * Returns the new value for the given denomination.
  */
 export function makeChange<

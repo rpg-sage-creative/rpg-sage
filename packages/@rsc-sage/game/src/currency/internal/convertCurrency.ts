@@ -1,5 +1,5 @@
 import type { GameSystemCode } from "@rsc-sage/data";
-import type { AnyCurrency, Currency, CurrencyConstructor, CurrencyCore } from "../Currency.js";
+import type { AnyCurrency, Currency, CurrencyConstructor, CurrencyCore, CurrencyData } from "../Currency.js";
 
 export function convertCurrency<
 	GameSystem extends GameSystemCode,
@@ -18,20 +18,34 @@ export function convertCurrency<
 		return from.clone() as CurrClass;
 	}
 
-	// get target exchange rates that match the from currency
-	const exchangeRate = target.CurrencyData.exchangeRates.find(rate => rate.system === from.gameSystem);
+	const fromData = (from.constructor as unknown as { CurrencyData?: CurrencyData }).CurrencyData;
+	const toData = target.CurrencyData;
+
+	// find the rate `from`'s data declares going from -> target; if absent, infer it by inverting
+	// the reverse rate (target -> from) declared in `to`'s data, so one direction is enough
+	let exchangeRate = fromData?.exchangeRates.find(rate => rate.from.system === from.gameSystem && rate.to.system === target.GameSystem);
+	if (!exchangeRate) {
+		const reverse = toData.exchangeRates.find(rate => rate.from.system === target.GameSystem && rate.to.system === from.gameSystem);
+		if (reverse) {
+			exchangeRate = { from: reverse.to, to: reverse.from };
+		}
+	}
 
 	// if we don't have an exchange rate, nothing to convert
 	if (!exchangeRate) {
 		return new target();
 	}
 
-	// force to the default currency
-	const valueToConvert = from.toValue();
+	// a missing value is 1; express the source total in the rate's from denomination
+	// (toValue falls back to that system's value-1 denomination when denom is omitted)
+	const fromValue = exchangeRate.from.value ?? 1;
+	const toValue = exchangeRate.to.value ?? 1;
+	const sourceAmount = from.toValue(exchangeRate.from.denom);
 
-	// convert to the target default currency
-	const convertedValue = valueToConvert * exchangeRate.value;
+	// apply the declared equivalence: fromValue x from.denom == toValue x to.denom
+	const targetAmount = sourceAmount * (toValue / fromValue);
 
-	// parse the default currency
-	return target.parse(convertedValue);
+	// build the target currency in the rate's to denomination, or its default when denom is omitted
+	const toDenom = exchangeRate.to.denom;
+	return target.parse(toDenom ? `${targetAmount} ${toDenom}` : targetAmount);
 }

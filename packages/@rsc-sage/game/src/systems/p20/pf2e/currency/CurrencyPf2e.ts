@@ -46,8 +46,11 @@ export class CurrencyPf2e extends Currency<GameSystemKey, DenominationKeys, Curr
 		],
 		// while the value of denominations can build exchange rates, exchanges between systems need specific values
 		exchangeRates: [
-			// one Silver Piece is worth one credit
-			{ system:"SF2e", denom:"credit", value:1 },
+			{
+				from:{ system:"PF2e", denom:"sp", value:1 },
+				// one Silver Piece can be exhchanged for 1 credit
+				to: { system:"SF2e", denom:"credits", value:1 },
+			}
 		]
 	};
 

@@ -17,14 +17,14 @@ import { subtractValues } from "./internal/subtractValues.js";
 export type DenominationsCore<Keys extends string> = Record<Keys, number>;
 
 /** Combines Core with Currency specific properties *AND* the Denomination type. */
-export type CurrencyCore<GameSystemCode, Denominations extends string> =
+export type CurrencyCore<GameSystem extends GameSystemCode, Denominations extends string> =
 Core<"Currency">
 & DenominationsCore<Denominations>
 & {
 	/** Is the Currency negative / does the Currency represent a debt? */
 	neg: boolean;
 	/** What Game System is this Currency for? ex: PF2e, DnD5e */
-	gameSystem: GameSystemCode;
+	gameSystem: GameSystem;
 };
 
 
@@ -47,17 +47,27 @@ export type Denomination<T extends DenominationsCore<any> = DenominationsCore<an
 /**
  * Allows currency to be swapped between game systems.
  * Example: PF2e and SF2e have 1 credit = 1 silver piece.
- * Thus Pathfinder2e Currency should have an exhange rate: { system:"SF2E", denom:"credit", value:1 }
- * And Starfinder2e Currency should have an exhange rate: { system:"PF2E", denom:"sp", value:1 }
+ * Thus Pathfinder2e Currency should have an exhange rate: { from:{ system:"PF2E", denom:"sp" }, to: { system:"SF2E", denom:"credit" } }
+ * And Starfinder2e Currency should have an exhange rate: { from:{ system:"SF2E", denom:"credit" }, to: { system:"PF2E", denom:"sp" } }
  * NOTE: This is meant for games that you can mix/match, NOT for converting PF1e to PF2e.
  */
 export type ExchangeRate = {
-	/** The other game system this currency can exchange with. */
-	system: GameSystemCode;
-	/** The default denomination of the other system (for human reference; code finds it programatically). */
-	denom: string;
-	/** The multiplier to convert this currency's default value to the target currency's default value. */
-	value: number;
+	/** the exhcange rate source (before value) */
+	from: {
+		system: GameSystemCode;
+		/** default: (whichever denomination has a currency value of 1) */
+		denom?: string;
+		/** default value: 1 */
+		value?: number;
+	};
+	/** the exchange rate target (after value) */
+	to: {
+		system: GameSystemCode;
+		/** default: (whichever denomination has a currency value of 1) */
+		denom?: string;
+		/** default: 1 */
+		value?: number;
+	};
 };
 
 /** This contains denominations and exhange rates for a Currency. */
@@ -140,7 +150,10 @@ implements Comparable<AnyCurrency> {
 		return this.core.gameSystem;
 	}
 
-	/** Returns true if any denomination has a value > 0. */
+	/**
+	 * Returns true if no denomination has a value greater than 0 (the Currency holds nothing).
+	 * Because negative is stored as a flag, a negative currency (debt) is NOT empty.
+	 */
 	public get isEmpty(): boolean {
 		const denominations = getDenominations<GameSystem, DenomKeys>(this);
 		for (const { denom } of denominations) {
@@ -233,13 +246,13 @@ implements Comparable<AnyCurrency> {
 		// convert the currency
 		const convertedOther = child.from(other);
 
-		// if the converted currency is empty, then the types are incompatible; treat this currency as greater than
+		// if the converted currency is empty, then the types are (likely) incompatible; treat as empty/0
 		if (convertedOther.isEmpty) {
-			return +1;
+			return sortPrimitive(this.toValue(), 0);
 		}
 
 		// compare this currency to the converted currency
-		return sortPrimitive(this.toValue(), other.toValue());
+		return sortPrimitive(this.toValue(), convertedOther.toValue());
 	}
 
 	public equalTo(currency: ParsableCurrency): boolean {
@@ -295,17 +308,17 @@ implements Comparable<AnyCurrency> {
 				this.add(clone);
 			};
 
-			// invert the negative sign if we multiple by a negative
+			// invert the negative sign if we multiple by a negative, then refresh the cached values so toValue reflects the debt
 			if (times < 0) {
 				this.core.neg = !this.core.neg;
+				this.updateValues();
 			}
 		}
 		return this;
 	}
 
 	/**
-	 * This sets the values of this Currency with the values from the other Currency.
-	 * The negative flag is left alone unless neg is given.
+	 * This sets the denomination values of this Currency and its negative flag to the given values.
 	 * Calls this.updateValues();
 	 */
 	protected setValues(values: DenominationsCore<DenomKeys>, neg: boolean): this {
@@ -316,9 +329,11 @@ implements Comparable<AnyCurrency> {
 
 	/**
 	 * Rolls values up such that each denomination has less than the amount needed to round it up to the next.
+	 * When a denomKey is given, converts all larger denominations down into that denomination instead.
 	 * Example: Converts 11 sp to 1 gp, 1 sp.
 	 */
 	public simplify(denomKey?: DenomKeys): this {
+		// when no denomKey is given, get the biggest denomination
 		if (!denomKey) {
 			const denominations = getDenominations<GameSystem, DenomKeys>(this);
 			denomKey = denominations[denominations.length - 1]!.denom;
