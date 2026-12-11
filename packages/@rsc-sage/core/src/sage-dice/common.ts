@@ -40,6 +40,10 @@ export function sumDropKeep(values: number[], dropKeep?: DiceDropKeepData): numb
 }
 
 type THasSignAndTotal = { sign?:TSign; total:number; };
+/**
+ * After the overhaul build is running, this needs to be replaced with new logic: see sumDiceParts from @rsc-sage/game.
+ * @TODO replace the flat reduce below with run-grouped arithmetic
+ */
 export function sumDicePartRolls(dicePartRolls: THasSignAndTotal[]): number {
 	return dicePartRolls.reduce((value, dicePartRoll) => {
 		if (dicePartRoll.sign === "-") {
