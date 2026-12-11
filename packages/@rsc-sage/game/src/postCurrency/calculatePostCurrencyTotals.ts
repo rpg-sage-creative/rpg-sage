@@ -1,5 +1,6 @@
 import { sortByKey } from "@rsc-utils/collection-utils";
 import type { Snowflake } from "@rsc-utils/id-utils";
+import { isFiniteNumber } from "@rsc-utils/type-utils";
 import type { PostCurrencyData, PostCurrencyDataEvent, PostCurrencyDataTotal, PostCurrencyIncrement, PostCurrencyUserCount } from "./types.js";
 
 /** returns the user counts that match the given increment. */
@@ -34,11 +35,16 @@ function calculateIncrementTotals(dataEvent: PostCurrencyDataEvent, increment: P
 	});
 
 	// use the final counts to create the value by dividing the increment
+	const divisor = increment.increment;
 	totals.forEach(userTotal => {
+		if (!isFiniteNumber(divisor) || divisor <= 0) {
+			userTotal.value = 0;
+			return;
+		}
 		if (increment.postType === "all") {
-			userTotal.value = Math.floor((userTotal.dialog + userTotal.dice) / increment.increment);
+			userTotal.value = Math.floor((userTotal.dialog + userTotal.dice) / divisor);
 		}else {
-			userTotal.value = Math.floor(userTotal[increment.postType] / increment.increment);
+			userTotal.value = Math.floor(userTotal[increment.postType] / divisor);
 		}
 	});
 
