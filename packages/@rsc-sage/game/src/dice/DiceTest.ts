@@ -1,9 +1,9 @@
 import { Logger } from "@rsc-utils/logger-utils";
+import { unpipe } from "@rsc-utils/quoted-string-utils";
+import { unwrap } from "@rsc-utils/string-utils";
 import type { TokenData, TokenParsers } from "@rsc-utils/token-string-utils";
 import type { EnumLike, Optional } from "@rsc-utils/type-utils";
 import { createTestRegExp } from "../utils/createTestRegExp.js";
-import { unwrap } from "@rsc-utils/string-utils";
-import { unpipe } from "@rsc-utils/quoted-string-utils";
 
 /**
  * Built-in default values for testing two numbers.
@@ -77,20 +77,25 @@ export function parseDiceTestType(matchValue: Optional<string>): DiceTestType {
 }
 
 /**
- * The value is first trimmed
+ * The value is first trimmed, then unwrapped `()` and then unpiped `||`.
+ * If an invalid value is given or a non-number is the value, the undefined is returned.
  * Parses the given rawValue for one of the following:
  * - number: 10
  * - piped number: ||10||
  * - wrapped number: (10)
  * - wrapped and piped number: (||10||)
  */
-function parseDiceTestTargetValue(rawValue: Optional<string>): DiceTestTargetValue {
+function parseDiceTestTargetValue(rawValue: Optional<string>): DiceTestTargetValue | undefined {
 	const trimmed = rawValue?.trim();
-	if (!trimmed) return { value:0, hidden:false };
+	if (trimmed) {
+		const { hasPipes, unpiped } = unpipe(unwrap(trimmed, "()"));
+		const value = +unpiped;
+		if (Number.isFinite(value)) {
+			return { value, hidden:hasPipes };
+		}
+	}
 
-	const inner = unwrap(trimmed, "()");
-	const { hasPipes, unpiped } = unpipe(inner);
-	return { value: +unpiped || 0, hidden: hasPipes };
+	return undefined;
 }
 
 export type HasDiceTestData = {
@@ -187,9 +192,11 @@ export class DiceTest {
 	 */
 	public static parseData(token: TokenData): DiceTestData | undefined {
 		if (token.key === "test") {
-			const type = parseDiceTestType(token.matches[0]);
-			const { value, hidden } = parseDiceTestTargetValue(token.matches[1]);
-			return DiceTest.createData(type, value, hidden);
+			const parsed = parseDiceTestTargetValue(token.matches[1]);
+			if (parsed) {
+				const type = parseDiceTestType(token.matches[0]);
+				return DiceTest.createData(type, parsed.value, parsed.hidden);
+			}
 		}
 		return undefined;
 	}
@@ -203,14 +210,19 @@ export class DiceTest {
 			: false;
 	}
 
+	/**
+	 * TargetData is a TestData specific to a game system.
+	 * This function uses the typeParser to do that.
+	 * If one can't be parsed, then undefined is returned.
+	 */
 	public static parseTargetData<Type extends number = number>(token: TokenData, typeParser: DiceTargetTypeParser<Type>, valueParser?: DiceTargetValueParser<Type>): DiceTargetData<Type> | undefined {
 		if (token.key === "target") {
-			const type = typeParser(token.matches[0]);
-			let { value = 0, hidden = false } = type ? parseDiceTestTargetValue(token.matches[1]) : { };
-			if (valueParser) {
-				value = valueParser(type, value);
+			const parsed = parseDiceTestTargetValue(token.matches[1]);
+			if (parsed) {
+				const type = typeParser(token.matches[0]);
+				const value = valueParser ? valueParser(type, parsed.value) : parsed.value;
+				return { type, value, hidden:parsed.hidden, raw:token.token };
 			}
-			return { type, value, hidden, raw:token.token };
 		}
 		return undefined;
 	}
