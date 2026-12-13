@@ -1,3 +1,4 @@
+import type { TypedRegExp } from "@rsc-utils/regexp-utils";
 import type { Optional } from "@rsc-utils/type-utils";
 import { OptionalHorizontalWhitespaceRegExp as HWS } from "@rsc-utils/whitespace-string-utils";
 import { regex } from "regex";
@@ -12,7 +13,7 @@ export const DialogTypeOrAliasRegExp = regex`
 	)
 	${HWS}
 	::
-`;
+` as TypedRegExp<{ alias:string; }>;
 
 type TypeOrAlias = {
 	type?: DialogType | undefined;
