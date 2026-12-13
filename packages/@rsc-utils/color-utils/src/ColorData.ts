@@ -1,4 +1,5 @@
 export type HexColorString = `#${string}`;
+export type AltHexColorString = `0x${string}`;
 export type RgbColorString = `rgb(${number},${number},${number})`;
 export type RgbaColorString = `rgba(${number},${number},${number},${number})`;
 export type ColorString = HexColorString | RgbColorString | RgbaColorString;
