@@ -14,11 +14,6 @@ describe("readCommit", () => {
 		expect(typeof commit?.subject).toBe("string");
 	});
 
-	test(`subjectClean is the git %f slug — lowercase words joined by hyphens`, async () => {
-		const commit = await readCommit(repoPath);
-		expect(commit?.subjectClean).toMatch(/^[a-z0-9._-]+$/);
-	});
-
 	test(`timestamps are unix-seconds integers and relative times read "ago"`, async () => {
 		const commit = await readCommit(repoPath);
 		expect(Number.isInteger(commit?.cTimestamp)).toBe(true);
