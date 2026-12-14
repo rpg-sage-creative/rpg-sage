@@ -4,6 +4,7 @@ packages:
   - 'packages/@rsc-sage/*'
   - 'packages/@rsc-types/*'
   - 'packages/@rsc-utils/*'
+  - 'tools/@rsc-mock/*'
   - 'tools/@rsc-tools/*'
 
 allowBuilds:
