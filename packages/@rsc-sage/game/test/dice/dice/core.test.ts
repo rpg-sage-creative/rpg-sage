@@ -55,6 +55,11 @@ describe("DicePart", () => {
 		expect(part({ count:2, sides:6, modifier:1 }).toDiceString()).toBe("2d6 1");
 	});
 
+	test("toDiceString omits a leading plus but keeps a leading minus", () => {
+		expect(part({ count:1, sides:6 }).toDiceString(undefined, 0)).toBe("1d6");
+		expect(part({ count:1, sides:6, sign:"-" }).toDiceString(undefined, 0)).toBe("- 1d6");
+	});
+
 	test("roll sums the seeded dice into total", () => {
 		const dp = part({ count:2, sides:6 });
 		seeded(3, 4);
@@ -114,6 +119,11 @@ describe("Dice", () => {
 	test("toDiceString joins parts with spaces", () => {
 		const dice = Dice.create([ part({ count:1, sides:20 }), part({ modifier:3 }) ] as any);
 		expect(dice.toDiceString()).toBe("1d20 + 3");
+	});
+
+	test("toDiceString keeps a leading negative part's sign", () => {
+		const dice = Dice.create([ part({ count:1, sides:6, sign:"-" }), part({ modifier:3 }) ] as any);
+		expect(dice.toDiceString()).toBe("- 1d6 + 3");
 	});
 
 	test("grade is Unknown without a test", () => {

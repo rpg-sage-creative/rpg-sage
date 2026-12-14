@@ -188,7 +188,7 @@ export class DicePart<
 		if (outputType === DiceOutputType.S) {
 			return withoutDescription;
 		}
-		const sign = index && !this.isEmpty ? `${this.sign ?? "+"}` : ``;
+		const sign = index !== undefined && !this.isEmpty && (index > 0 || this.sign === "-") ? `${this.sign ?? "+"}` : ``;
 		// @todo consider replacing "*" (normal asterisk/multiply) with "∗" (asterisk operator; I don't like vertical alignment)
 		// @todo consider replacing "*" (normal asterisk/multiply) with "×" (times operator)
 		// @todo consider replacing "*" (normal asterisk/multiply) with escaped "\\*"
