@@ -15,6 +15,8 @@ vi.mock("@rsc-utils/random-utils", async (importOriginal) => {
 import { Dice } from "../../../build/dice/dice/Dice.js";
 import { DiceGroup } from "../../../build/dice/dice/DiceGroup.js";
 import { DicePart } from "../../../build/dice/dice/DicePart.js";
+import { DiceDropKeep, DiceDropKeepType } from "../../../build/dice/manipulate/DiceDropKeep.js";
+import { DiceExplode } from "../../../build/dice/manipulate/DiceExplode.js";
 
 const seeded = (...values: number[]) => { rollQueue.push(...values); };
 const part = (args:any) => DicePart.create(args);
@@ -58,6 +60,33 @@ describe("DicePart", () => {
 	test("toDiceString omits a leading plus but keeps a leading minus", () => {
 		expect(part({ count:1, sides:6 }).toDiceString(undefined, 0)).toBe("1d6");
 		expect(part({ count:1, sides:6, sign:"-" }).toDiceString(undefined, 0)).toBe("- 1d6");
+	});
+
+	test("rebuilding from a toJSON'd core does not double-wrap manipulation", () => {
+		const rebuilt = DicePart.fromCore(part({ count:1, sides:6, manipulation:[{ dropKeep:{ type:DiceDropKeepType.DropHighest, value:1 } }] }).toJSON());
+		const dropKeep = rebuilt.manipulation[0]!.dropKeep;
+		expect(dropKeep instanceof DiceDropKeep).toBe(true);
+		expect((dropKeep as any).data instanceof DiceDropKeep).toBe(false);
+		expect(dropKeep?.value).toBe(1);
+	});
+
+	test("token-parsed manipulation is wrapped once and serializes flat", () => {
+		const groupPart = DiceGroup.parse("2d6kh1").children[0].children[0];
+		const dropKeep = groupPart.manipulation[0]!.dropKeep;
+		expect(dropKeep instanceof DiceDropKeep).toBe(true);
+		expect((dropKeep as any).data instanceof DiceDropKeep).toBe(false);
+		const serialized = JSON.stringify(groupPart.toJSON().manipulation);
+		expect(serialized).not.toContain('"data"');
+		expect(JSON.parse(serialized)[0].dropKeep).toMatchObject({ type:DiceDropKeepType.KeepHighest, value:1 });
+	});
+
+	test("composite manipulation elements wrap every field once", () => {
+		const p = part({ count:1, sides:6, manipulation:[{ dropKeep:{ type:DiceDropKeepType.DropLowest, value:1 }, explode:{ alias:"x", type:1, value:6 } }] });
+		const m = p.manipulation[0]!;
+		expect(m.dropKeep instanceof DiceDropKeep).toBe(true);
+		expect((m.dropKeep as any).data instanceof DiceDropKeep).toBe(false);
+		expect(m.explode instanceof DiceExplode).toBe(true);
+		expect((m.explode as any).data instanceof DiceExplode).toBe(false);
 	});
 
 	test("roll sums the seeded dice into total", () => {

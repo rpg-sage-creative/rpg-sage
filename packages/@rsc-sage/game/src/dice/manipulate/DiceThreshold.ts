@@ -95,4 +95,12 @@ export class DiceThreshold extends DiceManipulation<DiceThresholdData> {
 		return undefined;
 	}
 
+	/** Returns an instance of DiceThreshold, creates a new instance from data, or returns undefined. */
+	public static instanceOrUndefined(value?: DiceThresholdData | DiceThreshold): DiceThreshold | undefined {
+		if (value) {
+			return value instanceof DiceThreshold ? value : new DiceThreshold(value);
+		}
+		return undefined;
+	}
+
 }

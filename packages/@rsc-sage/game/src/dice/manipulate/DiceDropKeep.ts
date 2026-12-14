@@ -90,4 +90,13 @@ export class DiceDropKeep extends DiceManipulation<DiceDropKeepData> {
 			? new DiceDropKeep(data).toString(leftPad, rightPad)
 			: ``;
 	}
+
+	/** Returns an instance of DiceDropKeep, creates a new instance from data, or returns undefined. */
+	public static instanceOrUndefined(value?: DiceDropKeepData | DiceDropKeep): DiceDropKeep | undefined {
+		if (value) {
+			return value instanceof DiceDropKeep ? value : new DiceDropKeep(value);
+		}
+		return undefined;
+	}
+
 }

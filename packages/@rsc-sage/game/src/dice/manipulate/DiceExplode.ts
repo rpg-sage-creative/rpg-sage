@@ -125,4 +125,13 @@ export class DiceExplode extends DiceManipulation<DiceExplodeData> {
 		const { additionalRolls } = exploder.manipulateRolls({ allRolls, notDropped:allRolls, unusedFixedRolls:[] });
 		return additionalRolls.map(exploded => exploded.value);
 	}
+
+	/** Returns an instance of DiceExplode, creates a new instance from data, or returns undefined. */
+	public static instanceOrUndefined(value?: DiceExplodeData | DiceExplode): DiceExplode | undefined {
+		if (value) {
+			return value instanceof DiceExplode ? value : new DiceExplode(value);
+		}
+		return undefined;
+	}
+
 }

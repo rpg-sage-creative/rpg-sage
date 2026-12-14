@@ -65,13 +65,9 @@ export class DicePart<
 	public constructor(core: CoreType) {
 		super(core);
 		core.manipulation?.forEach(m => {
-			if (m.dropKeep) {
-				m.dropKeep = new DiceDropKeep(m.dropKeep);
-			}else if (m.explode) {
-				m.explode = new DiceExplode(m.explode);
-			}else if (m.threshold) {
-				m.threshold = new DiceThreshold(m.threshold);
-			}
+			m.dropKeep = DiceDropKeep.instanceOrUndefined(m.dropKeep);
+			m.explode = DiceExplode.instanceOrUndefined(m.explode);
+			m.threshold = DiceThreshold.instanceOrUndefined(m.threshold);
 		});
 	}
 
