@@ -1,7 +1,9 @@
 import { fileURLToPath } from "node:url";
-import { ChannelType, Message, MessageType, PartialMessage, type OmitPartialGroupDMChannel, type TextChannel } from "discord.js";
+import { AutocompleteInteraction, ButtonInteraction, ChannelType, ChatInputCommandInteraction, Message, MessageType, ModalSubmitInteraction, PartialMessage, StringSelectMenuInteraction, type GuildMemberRoleManager, type OmitPartialGroupDMChannel, type TextChannel } from "discord.js";
 import { describe, expect, test, vi } from "vitest";
 import {
+	getAutocompleteResponse,
+	getShownModal,
 	MOCK_CHANNEL_ID,
 	MOCK_ROLE_ID,
 	MOCK_SERVER_ID,
@@ -493,6 +495,295 @@ describe("MockDiscordClient users", () => {
 
 		const again = await user.send("again");
 		expect(again.channel.id).toBe(message.channel.id);
+
+		await client.destroy();
+	});
+
+});
+
+describe("MockDiscordClient interactions", () => {
+
+	test("commandName produces a ChatInputCommandInteraction with resolved context", async () => {
+		const client = new MockDiscordClient();
+
+		let interaction: ChatInputCommandInteraction | undefined;
+		client.on("interactionCreate", i => { if (i.isCommand()) interaction = i as ChatInputCommandInteraction; });
+
+		await client.invoke("interactionCreate", { commandName: "help" });
+
+		expect(interaction).toBeDefined();
+		const cmd = interaction as ChatInputCommandInteraction;
+		expect(cmd.commandName).toBe("help");
+		expect(cmd.isChatInputCommand()).toBe(true);
+		expect(cmd.user.id).toBe(MOCK_USER_ID);
+		expect(cmd.channel?.id).toBe(MOCK_CHANNEL_ID);
+		expect(cmd.guild?.id).toBe(MOCK_SERVER_ID);
+		expect(cmd.inGuild()).toBe(true);
+		expect((cmd.member?.roles as GuildMemberRoleManager | undefined)?.cache.has(MOCK_ROLE_ID)).toBe(true);
+
+		await client.destroy();
+	});
+
+	test("slash command options are readable through the resolver", async () => {
+		const client = new MockDiscordClient();
+
+		let interaction: ChatInputCommandInteraction | undefined;
+		client.on("interactionCreate", i => { if (i.isCommand()) interaction = i as ChatInputCommandInteraction; });
+
+		await client.invoke("interactionCreate", { commandName: "wealth", options: [{ name: "amount", value: "100" }] });
+
+		expect((interaction as ChatInputCommandInteraction).options.getString("amount")).toBe("100");
+
+		await client.destroy();
+	});
+
+	test("a focused option produces an AutocompleteInteraction with a working getFocused", async () => {
+		const client = new MockDiscordClient();
+
+		let interaction: AutocompleteInteraction | undefined;
+		client.on("interactionCreate", i => { if (i.isAutocomplete()) interaction = i as AutocompleteInteraction; });
+
+		await client.invoke("interactionCreate", {
+			commandName: "sheet",
+			options: [
+				{ name: "query", value: "te", focused: true },
+				{ name: "system", value: "pf2e" },
+			],
+		});
+
+		expect(interaction).toBeDefined();
+		const autocomplete = interaction as AutocompleteInteraction;
+		expect(autocomplete.commandName).toBe("sheet");
+		expect(autocomplete.isAutocomplete()).toBe(true);
+		expect(autocomplete.options.getFocused()).toBe("te");
+		expect(autocomplete.user.id).toBe(MOCK_USER_ID);
+		expect(autocomplete.channel?.id).toBe(MOCK_CHANNEL_ID);
+
+		await client.destroy();
+	});
+
+	test("autocomplete respond records choices and marks the interaction responded", async () => {
+		const client = new MockDiscordClient();
+
+		let interaction: AutocompleteInteraction | undefined;
+		client.on("interactionCreate", i => { if (i.isAutocomplete()) interaction = i as AutocompleteInteraction; });
+
+		await client.invoke("interactionCreate", { commandName: "sheet", options: [{ name: "query", value: "te", focused: true }] });
+		const autocomplete = interaction as AutocompleteInteraction;
+
+		expect(autocomplete.responded).toBe(false);
+		await autocomplete.respond([{ name: "Test Sheet", value: "test-sheet" }]);
+
+		expect(autocomplete.responded).toBe(true);
+		expect(getAutocompleteResponse(autocomplete)).toEqual([{ name: "Test Sheet", value: "test-sheet" }]);
+
+		await expect(autocomplete.respond([{ name: "again", value: "again" }])).rejects.toThrow("already responded");
+
+		await client.destroy();
+	});
+
+	test("an autocomplete handler response is recorded after await invoke", async () => {
+		const client = new MockDiscordClient();
+
+		let interaction: AutocompleteInteraction | undefined;
+		client.on("interactionCreate", i => { if (i.isAutocomplete()) interaction = i as AutocompleteInteraction; });
+
+		client.on("interactionCreate", async i => {
+			if (i.isAutocomplete()) {
+				const focused = String(i.options.getFocused()).toLowerCase();
+				await i.respond([{ name: `match-${focused}`, value: focused }]);
+			}
+		});
+
+		await client.invoke("interactionCreate", { commandName: "sheet", options: [{ name: "query", value: "Te", focused: true }] });
+
+		expect(interaction).toBeDefined();
+		expect(getAutocompleteResponse(interaction as AutocompleteInteraction)).toEqual([{ name: "match-te", value: "te" }]);
+
+		await client.destroy();
+	});
+
+	test("customId produces a ButtonInteraction attached to the last channel message", async () => {
+		const client = new MockDiscordClient();
+
+		let interaction: ButtonInteraction | undefined;
+		client.on("interactionCreate", i => { if (i.isButton()) interaction = i as ButtonInteraction; });
+
+		const lastMessage = client.mockChannel.messages.cache.last();
+		await client.invoke("interactionCreate", { customId: "prompt|123|accept" });
+
+		expect(interaction).toBeDefined();
+		const button = interaction as ButtonInteraction;
+		expect(button.customId).toBe("prompt|123|accept");
+		expect(button.message?.id).toBe(lastMessage?.id);
+
+		await client.destroy();
+	});
+
+	test("customId with values produces a StringSelectMenuInteraction", async () => {
+		const client = new MockDiscordClient();
+
+		let interaction: StringSelectMenuInteraction | undefined;
+		client.on("interactionCreate", i => { if (i.isAnySelectMenu()) interaction = i as StringSelectMenuInteraction; });
+
+		await client.invoke("interactionCreate", { customId: "sheet|123|select", values: ["abc"] });
+
+		expect(interaction).toBeDefined();
+		const select = interaction as StringSelectMenuInteraction;
+		expect(select.customId).toBe("sheet|123|select");
+		expect(select.values).toEqual(["abc"]);
+
+		await client.destroy();
+	});
+
+	test("customId with modalValues produces a ModalSubmitInteraction with readable fields", async () => {
+		const client = new MockDiscordClient();
+
+		let interaction: ModalSubmitInteraction | undefined;
+		client.on("interactionCreate", i => { if (i.isModalSubmit()) interaction = i as ModalSubmitInteraction; });
+
+		await client.invoke("interactionCreate", { customId: "charForm|123|submit", modalValues: { name: "Foo", level: "5" } });
+
+		expect(interaction).toBeDefined();
+		const modal = interaction as ModalSubmitInteraction;
+		expect(modal.customId).toBe("charForm|123|submit");
+		expect(modal.fields.getTextInputValue("name")).toBe("Foo");
+		expect(modal.fields.getTextInputValue("level")).toBe("5");
+
+		await client.destroy();
+	});
+
+	test("invoke requires a commandName or customId", async () => {
+		const client = new MockDiscordClient();
+		await expect(client.invoke("interactionCreate", {})).rejects.toThrow("requires a commandName or customId");
+		await client.destroy();
+	});
+
+	test("a handler reply to a slash command is observable after await invoke", async () => {
+		const client = new MockDiscordClient();
+
+		let responseMessage: Message | undefined;
+		client.on("messageCreate", msg => {
+			if (msg.content !== "/help") responseMessage = msg;
+		});
+
+		client.on("interactionCreate", async i => {
+			if (i.isCommand()) {
+				await i.reply({ content: "Help text", embeds: [{ title: "Sage Help" }] });
+			}
+		});
+
+		await client.invoke("interactionCreate", { commandName: "help" });
+
+		expect(responseMessage).toBeDefined();
+		const response = responseMessage as Message;
+		expect(response.content).toBe("Help text");
+		expect(response.embeds[0].title).toBe("Sage Help");
+		expect(client.mockChannel.messages.cache.has(response.id)).toBe(true);
+
+		await client.destroy();
+	});
+
+	test("reply sets replied, followUp adds another message, double reply throws", async () => {
+		const client = new MockDiscordClient();
+
+		let interaction: ChatInputCommandInteraction | undefined;
+		client.on("interactionCreate", i => { if (i.isCommand()) interaction = i as ChatInputCommandInteraction; });
+
+		const created: Message[] = [];
+		client.on("messageCreate", msg => { if (msg.author?.bot) created.push(msg); });
+
+		await client.invoke("interactionCreate", { commandName: "help" });
+		const cmd = interaction as ChatInputCommandInteraction;
+
+		await cmd.reply("first");
+		expect(cmd.replied).toBe(true);
+
+		const followUp = await cmd.followUp("second");
+		expect(followUp.content).toBe("second");
+		expect(created).toHaveLength(2);
+
+		await expect(cmd.reply("third")).rejects.toThrow("already been responded to");
+
+		await client.destroy();
+	});
+
+	test("deferReply + fetchReply + editReply work without the API", async () => {
+		const client = new MockDiscordClient();
+
+		let interaction: ChatInputCommandInteraction | undefined;
+		client.on("interactionCreate", i => { if (i.isCommand()) interaction = i as ChatInputCommandInteraction; });
+
+		const updates: [OmitPartialGroupDMChannel<Message | PartialMessage>, OmitPartialGroupDMChannel<Message>][] = [];
+		client.on("messageUpdate", (oldMessage, newMessage) => { updates.push([oldMessage, newMessage]); });
+
+		await client.invoke("interactionCreate", { commandName: "slow" });
+		const cmd = interaction as ChatInputCommandInteraction;
+
+		const deferred = await cmd.deferReply({ fetchReply: true });
+		expect(cmd.deferred).toBe(true);
+		expect((deferred as Message).content).toBe("");
+
+		const fetched = await cmd.fetchReply();
+		expect(fetched).toBe(deferred);
+
+		await cmd.editReply("done");
+		expect((fetched as Message).content).toBe("done");
+		expect(updates).toHaveLength(1);
+
+		await client.destroy();
+	});
+
+	test("update() on a button interaction edits the original message and emits messageUpdate", async () => {
+		const client = new MockDiscordClient();
+
+		let interaction: ButtonInteraction | undefined;
+		client.on("interactionCreate", i => { if (i.isButton()) interaction = i as ButtonInteraction; });
+
+		const updates: [OmitPartialGroupDMChannel<Message | PartialMessage>, OmitPartialGroupDMChannel<Message>][] = [];
+		client.on("messageUpdate", (oldMessage, newMessage) => { updates.push([oldMessage, newMessage]); });
+
+		await client.invoke("interactionCreate", { customId: "map|123|action" });
+		const button = interaction as ButtonInteraction;
+		const original = button.message as Message;
+
+		await button.update({ content: "updated map" });
+
+		expect(original.content).toBe("updated map");
+		expect(button.replied).toBe(true);
+		expect(updates).toHaveLength(1);
+		expect(updates[0][0].content).not.toBe("updated map");
+
+		await client.destroy();
+	});
+
+	test("showModal records the modal and marks the interaction replied", async () => {
+		const client = new MockDiscordClient();
+
+		let interaction: ButtonInteraction | undefined;
+		client.on("interactionCreate", i => { if (i.isButton()) interaction = i as ButtonInteraction; });
+
+		await client.invoke("interactionCreate", { customId: "macro|123|edit" });
+		const button = interaction as ButtonInteraction;
+
+		await button.showModal({ customId: "editMacro", title: "Edit Macro", components: [] });
+
+		expect(getShownModal(button)).toEqual({ customId: "editMacro", title: "Edit Macro", components: [] });
+		expect(button.replied).toBe(true);
+
+		await client.destroy();
+	});
+
+	test("interaction user and channel references are honored", async () => {
+		const client = new MockDiscordClient();
+
+		let interaction: ChatInputCommandInteraction | undefined;
+		client.on("interactionCreate", i => { if (i.isCommand()) interaction = i as ChatInputCommandInteraction; });
+
+		await client.invoke("interactionCreate", { commandName: "help", user: "@MockDiscordUser", channel: "#MockDiscordThread" });
+
+		expect(interaction?.channel?.id).toBe(MOCK_THREAD_ID);
+		expect(interaction?.user.id).toBe(MOCK_USER_ID);
 
 		await client.destroy();
 	});

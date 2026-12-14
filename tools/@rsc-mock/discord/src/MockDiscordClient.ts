@@ -1,6 +1,7 @@
-import { Client, Message, MessageReaction, TextChannel, ThreadChannel, User, type Client as TClient, type ClientOptions, type Guild, type MessageReactionEventDetails, type Snowflake, type Webhook } from "discord.js";
-import type { InvokeMessageDeleteOptions, InvokeMessageOptions, InvokeMessageUpdateOptions, InvokeReactionOptions, MockChannelRef, MockInvokeEvent, MockMessageRef, MockUserRef } from "./invoke/types.js";
+import { Client, Message, MessageReaction, TextChannel, ThreadChannel, User, type Client as TClient, type ClientOptions, type Guild, type Interaction, type MessageReactionEventDetails, type Snowflake, type Webhook } from "discord.js";
+import type { InvokeInteractionOptions, InvokeMessageDeleteOptions, InvokeMessageOptions, InvokeMessageUpdateOptions, InvokeReactionOptions, MockChannelRef, MockInvokeEvent, MockMessageRef, MockUserRef } from "./invoke/types.js";
 import { buildMockWorld } from "./internal/buildMockWorld.js";
+import { createMockInteraction } from "./internal/interactions.js";
 import { cloneMessage, createMockMessage, isTextBasedChannel, type MockGuildMessage } from "./internal/messages.js";
 import { addReaction, removeReaction } from "./internal/reactions.js";
 import { MOCK_CHANNEL_ID, MOCK_SERVER_ID, MOCK_THREAD_ID, MOCK_USER_ID } from "./mockData/defaultMockData.js";
@@ -97,7 +98,8 @@ export class MockDiscordClient extends Client {
 	public async invoke(event: "messageUpdate", options?: InvokeMessageUpdateOptions): Promise<[oldMessage: MockGuildMessage, newMessage: MockGuildMessage]>;
 	public async invoke(event: "messageDelete", options?: InvokeMessageDeleteOptions): Promise<MockGuildMessage>;
 	public async invoke(event: "messageReactionAdd" | "messageReactionRemove", options: InvokeReactionOptions): Promise<[reaction: MessageReaction, user: User]>;
-	public async invoke(event: MockInvokeEvent, options?: InvokeMessageOptions | InvokeMessageUpdateOptions | InvokeMessageDeleteOptions | InvokeReactionOptions): Promise<MockGuildMessage | [MockGuildMessage, MockGuildMessage] | [MessageReaction, User]> {
+	public async invoke(event: "interactionCreate", options: InvokeInteractionOptions): Promise<Interaction>;
+	public async invoke(event: MockInvokeEvent, options?: InvokeMessageOptions | InvokeMessageUpdateOptions | InvokeMessageDeleteOptions | InvokeReactionOptions | InvokeInteractionOptions): Promise<MockGuildMessage | [MockGuildMessage, MockGuildMessage] | [MessageReaction, User] | Interaction> {
 		this.assertNotDestroyed();
 
 		switch (event) {
@@ -160,6 +162,20 @@ export class MockDiscordClient extends Client {
 				}
 				await this.emitAndWait("messageReactionRemove", reaction, user, regularReactionDetails());
 				return [reaction, user];
+			}
+
+			case "interactionCreate": {
+				const opts = options as InvokeInteractionOptions;
+				if (!opts?.commandName && !opts?.customId) {
+					throw new Error("invoke('interactionCreate') requires a commandName or customId");
+				}
+				const user = this.resolveUser(opts.user);
+				const channel = this.resolveChannel(opts.channel);
+				const isModal = Boolean(opts.customId && opts.modalValues);
+				const targetMessage = (opts.customId && !isModal) ? this.resolveMessage(opts.message, channel) : undefined;
+				const interaction = createMockInteraction(this, { ...opts, user, channel, targetMessage });
+				await this.emitAndWait("interactionCreate", interaction);
+				return interaction;
 			}
 
 			default: {
@@ -288,3 +304,5 @@ export class MockDiscordClient extends Client {
 function regularReactionDetails(): MessageReactionEventDetails {
 	return { type: 0, burst: false };
 }
+
+export { getAutocompleteResponse, getShownModal } from "./internal/interactions.js";

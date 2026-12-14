@@ -45,5 +45,25 @@ export interface InvokeReactionOptions {
 	channel?: MockChannelRef;
 }
 
+/** Options for invoking `interactionCreate`. */
+export interface InvokeInteractionOptions {
+	/** slash command name — produces a ChatInputCommandInteraction */
+	commandName?: string;
+	/** custom id of the component or modal — produces a ButtonInteraction (default), StringSelectMenuInteraction (with `values`), or ModalSubmitInteraction (with `modalValues`) */
+	customId?: string;
+	/** selected values — produces a StringSelectMenuInteraction */
+	values?: string[];
+	/** text input values (field custom id → value) — produces a ModalSubmitInteraction */
+	modalValues?: Record<string, string>;
+	/** slash command options in API format ({ name, value }); `type` defaults to String. Marking one option with `focused: true` produces an AutocompleteInteraction instead of a ChatInputCommandInteraction. */
+	options?: { name: string; value?: unknown; type?: number; focused?: boolean }[];
+	/** user invoking; defaults to @MockDiscordUser */
+	user?: MockUserRef;
+	/** channel the interaction occurs in; defaults to #MockDiscordChannel */
+	channel?: MockChannelRef;
+	/** message the component is attached to (component interactions); defaults to the last message in the channel */
+	message?: MockMessageRef;
+}
+
 /** The client events that `MockDiscordClient.invoke` can simulate. */
-export type MockInvokeEvent = "messageCreate" | "messageUpdate" | "messageDelete" | "messageReactionAdd" | "messageReactionRemove";
+export type MockInvokeEvent = "messageCreate" | "messageUpdate" | "messageDelete" | "messageReactionAdd" | "messageReactionRemove" | "interactionCreate";

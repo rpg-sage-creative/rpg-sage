@@ -114,8 +114,8 @@ export function patchChannelMethods(client: MockDiscordClient, channel: TextChan
 }
 
 /** Shallow snapshot of a Message, used to emit `messageUpdate` with distinct old/new messages. */
-export function cloneMessage(message: MockGuildMessage): MockGuildMessage {
-	const clone = Object.assign(Object.create(Object.getPrototypeOf(message)) as MockGuildMessage, message);
+export function cloneMessage<T extends Message>(message: T): T {
+	const clone = Object.assign(Object.create(Object.getPrototypeOf(message)) as T, message);
 	Object.defineProperty(clone, "client", { value: message.client });
 	return clone;
 }
