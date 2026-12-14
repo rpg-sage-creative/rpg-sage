@@ -89,6 +89,26 @@ describe("DicePart", () => {
 		expect((m.explode as any).data instanceof DiceExplode).toBe(false);
 	});
 
+	test("DESIGN: roll() re-rolls non-empty parts on every call — the RollTwice crit flows depend on it", () => {
+		const p = part({ count:1, sides:6 });
+		seeded(3);
+		p.roll();
+		expect(p.total).toBe(3);
+		seeded(5);
+		p.roll();
+		expect(p.total).toBe(5); // a second independent roll, not the cached 3
+	});
+
+	test("DESIGN: roll() on an empty part initializes sortedRollData once, then skips", () => {
+		const p = part({});
+		expect(p.hasRolls).toBe(false);
+		p.roll();
+		expect(p.hasRolls).toBe(true);
+		const data = p.sortedRollData;
+		p.roll();
+		expect(p.sortedRollData).toBe(data); // skipped — same reference
+	});
+
 	test("roll sums the seeded dice into total", () => {
 		const dp = part({ count:2, sides:6 });
 		seeded(3, 4);
