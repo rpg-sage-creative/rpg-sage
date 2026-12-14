@@ -33,7 +33,7 @@ export function getTypeOrAlias(content: Optional<string>): TypeOrAlias | undefin
 	}
 
 	// get type or alias
-	const typeOrAlias = typeOrAliasMatch[1];
+	const typeOrAlias = typeOrAliasMatch.groups.alias;
 	const type = matchDialogType(typeOrAlias);
 	const alias = !type ? typeOrAlias : undefined;
 
