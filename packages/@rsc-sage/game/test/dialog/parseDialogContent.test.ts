@@ -73,6 +73,12 @@ describe("parseDialogContent", () => {
 			expect(parse("npc :: embed :: Hi")).toMatchObject({ postType:0, content:"Hi" });
 		});
 
+		test("postType matching is case-insensitive", () => {
+			expect(parse("npc :: POST :: Hi")).toMatchObject({ postType:1, content:"Hi" });
+			expect(parse("npc :: PoSt :: Hi")).toMatchObject({ postType:1, content:"Hi" });
+			expect(parse("npc :: EMBED :: Hi")).toMatchObject({ postType:0, content:"Hi" });
+		});
+
 		test("a duplicate postType halts parsing", () => {
 			const result = parse("npc :: post :: embed :: Hi")!;
 			expect(result.postType).toBe(1); // first wins
