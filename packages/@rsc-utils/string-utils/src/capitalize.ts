@@ -49,6 +49,7 @@ export function capitalize<T extends string = string>(value: T): Capitalize<T>;
  * @param {T} value The string to be capitalized, or the null/undefined value to be returned.
  * @param {CapitalizeOptions} options Options for how to capitalize the given value.
  */
+export function capitalize<T extends string | null | undefined = string>(value: T, options?: CapitalizeOptions & { strict:true; }): T extends string ? Capitalize<Lowercase<T>> : T;
 export function capitalize<T extends string | null | undefined = string>(value: T, options?: CapitalizeOptions): T extends string ? Capitalize<T> : T;
 
 export function capitalize(value: Optional<string>, options?: CapitalizeOptions): Optional<string> {
