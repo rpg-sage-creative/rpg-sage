@@ -28,9 +28,9 @@ export function parseDialogContent(content: string): DialogContent | undefined {
 		switch(match.key) {
 
 			case "postType": {
+				// set only if we haven't set postType yet
 				if (dialogContent.postType === undefined) {
-					// set only if we haven't set postType yet
-					dialogContent.postType = DialogPostType[capitalize(match.value) as keyof typeof DialogPostType];
+					dialogContent.postType = DialogPostType[capitalize(match.postType, { strict:true })];
 				}else {
 					breakWhile = true;
 				}
@@ -38,10 +38,10 @@ export function parseDialogContent(content: string): DialogContent | undefined {
 			}
 
 			case "nameAndDisplayName": {
+				// we only set if both name and displayName aren't set yet
 				if (!dialogContent.name && !dialogContent.displayName) {
-					// we only set if both name and displayName aren't set yet
-					dialogContent.name = match.values[0];
-					dialogContent.displayName = match.values[1];
+					dialogContent.name = match.dialogName;
+					dialogContent.displayName = match.displayName;
 				}else {
 					breakWhile = true;
 				}
@@ -49,13 +49,13 @@ export function parseDialogContent(content: string): DialogContent | undefined {
 			}
 
 			case "displayName": {
+				// set if we don't have a displayName
 				if (!dialogContent.displayName) {
-					// set if we don't have a displayName
-					dialogContent.displayName = match.value;
-				}else if (dialogContent.name && dialogContent.displayName) {
-					// if we have name but not displayName, combine them
-					dialogContent.name = `${dialogContent.name} (${dialogContent.displayName})`;
-					dialogContent.displayName = match.value;
+					dialogContent.displayName = match.displayName;
+					// if we have name combine them
+					if (dialogContent.name) {
+						dialogContent.name = `${dialogContent.name} (${dialogContent.displayName})`;
+					}
 				}else {
 					breakWhile = true;
 				}
@@ -63,19 +63,29 @@ export function parseDialogContent(content: string): DialogContent | undefined {
 			}
 
 			case "embedColor": {
+				// set only if we haven't set embedColor yet
 				if (!dialogContent.embedColor) {
-					// set only if we haven't set embedColor yet
-					dialogContent.embedColor = parseHexColor(match.value);
+					dialogContent.embedColor = parseHexColor(match.color);
 				}else {
 					breakWhile = true;
 				}
 				break;
 			}
 
-			case "url": case "embedImageUrl": {
+			case "url": {
+				// set only if we haven't set embedImageUrl yet
 				if (!dialogContent.embedImageUrl) {
-					// set only if we haven't set embedImageUrl yet
-					dialogContent.embedImageUrl = unwrap(match.value, "<>");
+					dialogContent.embedImageUrl = unwrap(match.url, "<>");
+				}else {
+					breakWhile = true;
+				}
+				break;
+			}
+
+			case "embedImageUrl": {
+				// set only if we haven't set embedImageUrl yet
+				if (!dialogContent.embedImageUrl) {
+					dialogContent.embedImageUrl = unwrap(match.embedUrl, "<>");
 				}else {
 					breakWhile = true;
 				}
@@ -83,22 +93,24 @@ export function parseDialogContent(content: string): DialogContent | undefined {
 			}
 
 			case "dialogImageUrl": {
+				// set only if we haven't set dialogImageUrl yet
 				if (!dialogContent.dialogImageUrl) {
-					// set only if we haven't set dialogImageUrl yet
-					dialogContent.dialogImageUrl = unwrap(match.value, "<>");
+					dialogContent.dialogImageUrl = unwrap(match.dialogUrl, "<>");
 				}else {
 					breakWhile = true;
 				}
 				break;
 			}
 
-			default: {
-				if (match.value?.toLowerCase() === "attachment" && dialogContent.attachment !== true) {
-					// if section is only attachment and we haven't set it yet, set it
+			case "other": {
+				// if section is only attachment and we haven't set it yet, set it
+				if (match.other.toLowerCase() === "attachment" && dialogContent.attachment !== true) {
 					dialogContent.attachment = true;
+
+				// if we don't have a name, we use the first section that isn't accounted for as the name
 				}else if (!dialogContent.name) {
-					// if we don't have a name, we use the first section that isn't accounted for as the name
-					dialogContent.name = match.value;
+					dialogContent.name = match.other;
+
 				}else {
 					breakWhile = true;
 				}

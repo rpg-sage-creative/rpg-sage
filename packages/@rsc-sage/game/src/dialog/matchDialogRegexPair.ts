@@ -1,4 +1,5 @@
-import { captureRegExp, wrapExactRegExp } from "@rsc-utils/regexp-utils";
+import type { AltHexColorString, HexColorString } from "@rsc-utils/color-utils";
+import { captureRegExp, wrapExactRegExp, type TypedRegExp } from "@rsc-utils/regexp-utils";
 import { UrlRegExp as HttpUrlRegExp } from "@rsc-utils/url-utils";
 import { OptionalHorizontalWhitespaceRegExp as HWS, OptionalWhitespaceRegExp as WS } from "@rsc-utils/whitespace-string-utils";
 import { regex } from "regex";
@@ -6,39 +7,62 @@ import { regex } from "regex";
 /** A url with optional <> wrap chars. */
 const WrappedUrlRegExp = wrapExactRegExp(HttpUrlRegExp, "<>", { optional:true });
 
-/** captures :: character name (display name) :: */
+/** captures :: character name (display name) :: — spaces are allowed inside each entry but not captured at its edges */
 const DialogNameAndDisplayNameRegExp = regex`
 	^
 	::
 	${HWS}
 	(?<dialogName>
-		(
-			[^ \( ]    # capture the characters before the "(" that isn't followed by "::"
-			(?! :: )
-		)+
+		\g<noOpenParen>
+		(?: [^\(](?!::) )*
+		\g<noOpenParen>       # first/last char: not whitespace or "("; middle may contain spaces and must not cross "::"
+		|
+		\g<noOpenParen>       # or a single non-whitespace char
 	)
+	${HWS}
 	\(
+	${HWS}
 	(?<displayName>
-		[^ \) ]+       # capture the characters in ()
+		\g<noCloseParen>
+		(?: [^\)] )*
+		\g<noCloseParen>      # first/last char: not whitespace or ")"; middle may contain spaces
+		|
+		\g<noCloseParen>
 	)
+	${HWS}                    # inner padding is not captured, before or after the group
 	\)
 	${HWS}
 	::
-`;
 
-/** captures :: (display name) :: */
+	(?(DEFINE)
+		(?<noOpenParen>  [^\s\(] )
+		(?<noCloseParen> [^\s\)] )
+	)
+` as TypedRegExp<{ dialogName:string; displayName:string; }>;
+
+/** captures :: (display name) :: — spaces are allowed inside but not captured at the edges */
 const DialogDisplayNameRegExp = regex`
 	^
 	::
 	${HWS}
 	\(
+	${HWS}
 	(?<displayName>
-		[^ \) ]+
+		\g<noCloseParen>
+		(?: [^\)] )*
+		\g<noCloseParen>      # first/last char: not whitespace or ")"; middle may contain spaces
+		|
+		\g<noCloseParen>
 	)
+	${HWS}                    # inner padding is not captured, before or after the group
 	\)
 	${HWS}
 	::
-`;
+
+	(?(DEFINE)
+		(?<noCloseParen> [^\s\)] )
+	)
+` as TypedRegExp<{ displayName:string; }>;
 
 const DialogPostTypeRegExp = regex("i")`
 	^
@@ -51,7 +75,7 @@ const DialogPostTypeRegExp = regex("i")`
 	)
 	${HWS}
 	::
-`;
+` as TypedRegExp<{ postType:"embed" | "post" | "EMBED" | "POST"; }>;
 
 const DialogEmbedColorRegExp = regex("i")`
 	^
@@ -63,7 +87,7 @@ const DialogEmbedColorRegExp = regex("i")`
 	)
 	${HWS}
 	::
-`;
+` as TypedRegExp<{ color:HexColorString | AltHexColorString; }>;
 
 const DialogUrlRegExp = regex("i")`
 	^
@@ -76,7 +100,7 @@ const DialogUrlRegExp = regex("i")`
 	${captureRegExp(WrappedUrlRegExp, "dialogUrl")}
 	${WS}
 	::
-`;
+` as TypedRegExp<{ dialogUrl:string; }>;
 
 const EmbedUrlRegExp = regex("i")`
 	^
@@ -89,7 +113,7 @@ const EmbedUrlRegExp = regex("i")`
 	${captureRegExp(WrappedUrlRegExp, "embedUrl")}
 	${WS}
 	::
-`;
+` as TypedRegExp<{ embedUrl:string; }>;
 
 const UrlRegExp = regex("i")`
 	^
@@ -98,13 +122,13 @@ const UrlRegExp = regex("i")`
 	${captureRegExp(WrappedUrlRegExp, "url")}
 	${WS}
 	::
-`;
+` as TypedRegExp<{ url:string; }>;
 
 const DialogOtherRegExp = regex`
 	^
 	::
 	${HWS}
-	(?<content> .*? )
+	(?<other> .*? )
 	(?!
 		[^\[]*\]    # no []
 		|
@@ -112,44 +136,41 @@ const DialogOtherRegExp = regex`
 	)
 	${HWS}
 	::
-`;
+` as TypedRegExp<{ other:string; }>;
 
-export type DialogRegexKey = "nameAndDisplayName" | "displayName" | "postType" | "embedColor" | "url" | "dialogImageUrl" | "embedImageUrl" | "other";
-type DialogRegexPair = { key:DialogRegexKey; regex:RegExp; };
+/** A matched dialog section. sliceLength is the full match length minus 2, leaving the trailing `::` to seed the next iteration. */
+export type DialogRegExpMatch =
+	| { key:"nameAndDisplayName"; dialogName:string; displayName:string; sliceLength:number; }
+	| { key:"displayName"; displayName:string; sliceLength:number; }
+	| { key:"postType"; postType:"embed" | "post" | "EMBED" | "POST"; sliceLength:number; }
+	| { key:"embedColor"; color:HexColorString | AltHexColorString; sliceLength:number; }
+	| { key:"dialogImageUrl"; dialogUrl:string; sliceLength:number; }
+	| { key:"embedImageUrl"; embedUrl:string; sliceLength:number; }
+	| { key:"url"; url:string; sliceLength:number; }
+	| { key:"other"; other:string; sliceLength:number; };
 
-const pairs: DialogRegexPair[] = [
-	{ key:"nameAndDisplayName", regex:DialogNameAndDisplayNameRegExp },
-	{ key:"displayName", regex:DialogDisplayNameRegExp },
-	{ key:"postType", regex:DialogPostTypeRegExp },
-	{ key:"embedColor", regex:DialogEmbedColorRegExp },
-	{ key:"dialogImageUrl", regex:DialogUrlRegExp },
-	{ key:"embedImageUrl", regex:EmbedUrlRegExp },
-	{ key:"url", regex:UrlRegExp },
-	{ key:"other", regex:DialogOtherRegExp }
-] as const;
+export type DialogRegexKey = DialogRegExpMatch["key"];
 
-export type DialogRegExpMatch = {
-	/** which regex pair */
-	key: DialogRegexKey;
-	/** the full match */
-	value: string | undefined;
-	/** the indexed match groups */
-	values: string[];
-	/** the length to slice to remove the matched pair */
-	sliceLength: number;
-};
+/** Matches the value against the given regexp and returns the results with the given key. */
+function parseMatch(value: string, key: DialogRegexKey, regexp: TypedRegExp<any>) {
+	const match = regexp.exec(value);
+	return match
+		? { key, ...match.groups, sliceLength:match[0].length - 2 }
+		: undefined;
+}
 
+/**
+ * Attempts to match the value against each of the Dialog Pairs, returning the results of the first to match, or undefined if none.
+ * Dialog commands are prefixed with various values followed by `::` as separators.
+ * Anything following the last matching `::` is considered content.
+ */
 export function matchDialogRegexPair(value: string): DialogRegExpMatch | undefined {
-	for (const pair of pairs) {
-		const match = pair.regex.exec(value);
-		if (match) {
-			const key = pair.key as DialogRegexKey;
-			const value = match[1];
-			const values = match.slice(1);
-			// .length - 2 to leave :: at the beginning of the string
-			const sliceLength = match[0].length - 2;
-			return { key, value, values, sliceLength };
-		}
-	}
-	return undefined;
+	return parseMatch(value, "nameAndDisplayName", DialogNameAndDisplayNameRegExp)
+		?? parseMatch(value, "displayName", DialogDisplayNameRegExp)
+		?? parseMatch(value, "postType", DialogPostTypeRegExp)
+		?? parseMatch(value, "embedColor", DialogEmbedColorRegExp)
+		?? parseMatch(value, "dialogImageUrl", DialogUrlRegExp)
+		?? parseMatch(value, "embedImageUrl", EmbedUrlRegExp)
+		?? parseMatch(value, "url", UrlRegExp)
+		?? parseMatch(value, "other", DialogOtherRegExp);
 }
