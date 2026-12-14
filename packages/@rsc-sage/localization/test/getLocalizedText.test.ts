@@ -25,7 +25,7 @@ describe("getLocalizedText", () => {
 	});
 
 	test("unknown keys throw a typeError instead of leaking stringFormat internals", () => {
-		expect(() => getLocalizedText("NOPE" as any, "en-US")).toThrowError(/The "key" argument must be a valid LocalizedTextKey\. Received type string \('NOPE'\)/);
+		expect(() => getLocalizedText("NOPE" as any, "en-US")).toThrow(/The "key" argument must be a valid LocalizedTextKey\. Received type string \('NOPE'\)/);
 	});
 
 	test("_WIKI keys auto-inject the wiki url as arg0", () => {

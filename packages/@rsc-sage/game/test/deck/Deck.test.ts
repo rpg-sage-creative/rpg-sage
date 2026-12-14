@@ -213,11 +213,11 @@ describe("findCard", () => {
 describe("canPlay", () => {
 
 	test("throws when from and to reference the same stack", () => {
-		expect(() => Deck.createDeck().canPlay({ from:"hand", to:"hand", count:1 } as any)).toThrowError(RangeError);
+		expect(() => Deck.createDeck().canPlay({ from:"hand", to:"hand", count:1 } as any)).toThrow(RangeError);
 	});
 
 	test("throws for an unknown stack", () => {
-		expect(() => Deck.createDeck().canPlay({ from:"nope" as any, to:"hand", count:1 } as any)).toThrowError(RangeError);
+		expect(() => Deck.createDeck().canPlay({ from:"nope" as any, to:"hand", count:1 } as any)).toThrow(RangeError);
 	});
 
 	test("cardIds requires every id to be present", () => {
@@ -258,7 +258,7 @@ describe("canPlay", () => {
 	});
 
 	test("an args object with no selector throws", () => {
-		expect(() => Deck.createDeck().canPlay({ from:"drawPile", to:"hand" } as any)).toThrowError(RangeError);
+		expect(() => Deck.createDeck().canPlay({ from:"drawPile", to:"hand" } as any)).toThrow(RangeError);
 	});
 
 });

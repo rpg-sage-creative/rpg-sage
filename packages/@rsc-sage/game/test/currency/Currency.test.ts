@@ -361,14 +361,14 @@ describe("Currency static registry", () => {
 	});
 
 	test("registerCurrency rejects a duplicate game system", () => {
-		expect(() => Currency.registerCurrency(CurrencyDnD5e as any)).toThrowError(/Already Registered/);
+		expect(() => Currency.registerCurrency(CurrencyDnD5e as any)).toThrow(/Already Registered/);
 	});
 
 	test("the abstract base statics throw Not Implemented", () => {
-		expect(() => Currency.compare(1 as any, 2 as any)).toThrowError(/Not Implemented/);
-		expect(() => Currency.from()).toThrowError(/Not Implemented/);
-		expect(() => Currency.parse(1 as any)).toThrowError(/Not Implemented/);
-		expect(() => Currency.sum()).toThrowError(/Not Implemented/);
+		expect(() => Currency.compare(1 as any, 2 as any)).toThrow(/Not Implemented/);
+		expect(() => Currency.from()).toThrow(/Not Implemented/);
+		expect(() => Currency.parse(1 as any)).toThrow(/Not Implemented/);
+		expect(() => Currency.sum()).toThrow(/Not Implemented/);
 	});
 
 	test("the base GameSystem defaults to None", () => {

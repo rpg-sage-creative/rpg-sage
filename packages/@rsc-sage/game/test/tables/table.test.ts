@@ -112,7 +112,7 @@ describe("Table", () => {
 		});
 
 		test("QUIRK: an empty table throws from reduce with no initial value", () => {
-			expect(() => new Table("E", []).getTotalSpread()).toThrowError(/Reduce of empty array/);
+			expect(() => new Table("E", []).getTotalSpread()).toThrow(/Reduce of empty array/);
 		});
 
 	});
@@ -120,7 +120,7 @@ describe("Table", () => {
 	describe("clone", () => {
 
 		test("QUIRK: clone depends on a global Object.clone polyfill game never installs", () => {
-			expect(() => new Table("C", [ new TableItem(1,"a") ]).clone()).toThrowError(/Object\.clone is not a function/);
+			expect(() => new Table("C", [ new TableItem(1,"a") ]).clone()).toThrow(/Object\.clone is not a function/);
 		});
 
 	});
@@ -181,7 +181,7 @@ describe("TableItem", () => {
 	test("QUIRK: the declared no-arg constructor throws at runtime", () => {
 		// overload signature advertises `constructor()` but the impl only branches on number,
 		// so undefined falls into the object path and Object.keys(undefined) throws
-		expect(() => new TableItem()).toThrowError(/Cannot convert undefined or null to object/);
+		expect(() => new TableItem()).toThrow(/Cannot convert undefined or null to object/);
 	});
 
 	test("an empty object constructor derives spread 1 from the zeroed high/low", () => {
@@ -323,7 +323,7 @@ describe("NextTableInfo", () => {
 	});
 
 	test("QUIRK: a target with no dice string throws while parsing the empty die", () => {
-		expect(() => new NextTableInfo("A")).toThrowError(/reading 'roll'/);
+		expect(() => new NextTableInfo("A")).toThrow(/reading 'roll'/);
 	});
 
 	test("times still rolls from the dice when no times string is given", () => {
