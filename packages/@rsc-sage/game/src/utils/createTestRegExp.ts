@@ -1,3 +1,4 @@
+import { sortPrimitive } from "@rsc-utils/collection-utils";
 import { typeError } from "@rsc-utils/error-utils";
 import { escapeRegExp, wrapRegExp, type TypedRegExp } from "@rsc-utils/regexp-utils";
 import { isNotBlank } from "@rsc-utils/string-utils";
@@ -21,25 +22,29 @@ function isValidAlias(alias: unknown): alias is string {
  * Test targets are things like: ["ac", "dc"] or ["vs", "vs ac"] or ["dex","will"].
  * Test targets will not match parts of words (cannot be adjacent to another letter).
  * Spaces in test targets are converted to optional spaces.
+ * Aliases are lowercased, deduplicated, and matched longest-first regardless of the given order, so a shorter alias can never shadow a longer one it prefixes and case variants share one pattern.
  * Results are cached by the aliases array — safe to reuse since the regex has no g/y flag.
  * Some examples:
  * - createTestRegex(["ac","dc"]).exec("1d20 ac 10").groups ==> { testAlias:"ac", testValue:"10" };
  * - createTestRegex(["vs ac"]).exec("1d20 vs ac 10").groups ==> { testAlias:"vs ac", testValue:"10" };
+ * NOTE: ["a c", "ac"] both match "ac 10" because of optional spaces; @TODO we might want to reconsider this!
  */
 export function createTestRegExp(aliases: string[]): TestRegExp {
 	if (!isNonEmptyArrayOf(aliases, isValidAlias)) {
 		throw typeError({ argKey:"aliases", mustBe:"one or more aliases that are non-blank with no leading/trailing spaces", value:aliases });
 	}
 
+	const sortedAliases = [...new Set(aliases.map(alias => alias.toLowerCase()))].sort((a, b) => sortPrimitive(b, a));
+
 	// check cache first
-	const key = JSON.stringify(aliases);
+	const key = JSON.stringify(sortedAliases);
 	const cached = cache.get(key);
 	if (cached) {
 		return cached as TestRegExp;
 	}
 
 	// ensure spaces are optional
-	const spaceSafeAliases = aliases.map(alias =>
+	const spaceSafeAliases = sortedAliases.map(alias =>
 		alias
 			.split(" ")
 			.map(escapeRegExp)

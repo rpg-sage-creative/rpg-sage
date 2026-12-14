@@ -83,4 +83,15 @@ describe("createTestRegExp", () => {
 		expect(groups("1 b 5", ["a","b"])).toMatchObject({ testAlias:"b" });
 	});
 
+	test("DESIGN: aliases are matched longest-first regardless of input order", () => {
+		expect(groups("ac 5 3", ["ac","ac 5"])).toMatchObject({ testAlias:"ac 5", testValue:"3" });
+		expect(groups("ac 5 3", ["ac 5","ac"])).toMatchObject({ testAlias:"ac 5", testValue:"3" });
+		expect(groups("ac 7", ["ac","ac 5"])).toMatchObject({ testAlias:"ac", testValue:"7" });
+	});
+
+	test("DESIGN: case variants are lowercased and deduplicated into one shared regex", () => {
+		expect(createTestRegExp(["ac","AC"])).toBe(createTestRegExp(["AC","ac"]));
+		expect(groups("AC 5", ["ac","AC"])).toMatchObject({ testAlias:"AC", testValue:"5" });
+	});
+
 });
