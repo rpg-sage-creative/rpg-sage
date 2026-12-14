@@ -1,5 +1,5 @@
 import { isNonNilSnowflake, type Snowflake } from "@rsc-utils/id-utils";
-import type { Optional } from "@rsc-utils/type-utils";
+import { isNonEmptyArrayOf, type Optional } from "@rsc-utils/type-utils";
 import { getFromProcess, getFromProcessSafely } from "./getFromProcess.js";
 
 const _ids: Record<string, Snowflake[]> = { };
@@ -11,11 +11,8 @@ const _ids: Record<string, Snowflake[]> = { };
  */
 export function getIds(name: string, ignoreMissing?: boolean): Snowflake[] {
 	if (!_ids[name]) {
-		const snowflakesValidator = (value: Optional<string | number | boolean | string[]>): value is string | Snowflake[] => {
-			if (typeof(value) === "string") return value.split(",").every(isNonNilSnowflake);
-			if (Array.isArray(value)) return value.every(isNonNilSnowflake);
-			return false;
-		};
+		const snowflakesValidator = (value: Optional<string | number | boolean | string[]>): value is string | Snowflake[] =>
+			isNonEmptyArrayOf(typeof(value) === "string" ? value.split(",") : value, isNonNilSnowflake);
 
 		const getter = ignoreMissing ? getFromProcessSafely : getFromProcess;
 
