@@ -27,4 +27,36 @@ describe("processMath", () => {
 		expect(processMath("[5]")).toBe("[5]");
 	});
 
+	test("multiplies adjacent parenthesized groups", () => {
+		expect(processMath("(1+2)(3+4)")).toBe("21");
+	});
+
+	test("multiplies a number against two adjacent groups", () => {
+		expect(processMath("2(1+2)(3+4)")).toBe("42");
+	});
+
+	test("multiplies a function result against an adjacent group", () => {
+		expect(processMath("max(1,2)(3+4)")).toBe("14");
+	});
+
+	test("multiplies three adjacent groups", () => {
+		expect(processMath("(1+2)(3+4)(5+6)")).toBe("231");
+	});
+
+	test("multiplies a group against an adjacent digit-led group", () => {
+		expect(processMath("(1+2)2(3+4)")).toBe("42");
+	});
+
+	test("multiplies adjacent function calls", () => {
+		expect(processMath("max(1,2)min(3,4)")).toBe("6");
+	});
+
+	test("keeps subtraction between adjacent groups", () => {
+		expect(processMath("(1+2)-(3)")).toBe("0");
+	});
+
+	test("keeps explicit multiplication between adjacent groups", () => {
+		expect(processMath("(1+2)*(3+4)")).toBe("21");
+	});
+
 });

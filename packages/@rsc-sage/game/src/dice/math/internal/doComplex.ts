@@ -83,7 +83,12 @@ export function doComplex(input: string): string {
 	let output = input;
 	while (ComplexMathRegExp.test(output)) {
 		// because of the way the capture groups use or "|" our array args seem to be the same regardless of the capture group names ...
-		output = output.replace(ComplexMathRegExpG, (_, _functionName: string | undefined, _functionArgs: string, _multiplier: string | undefined, _posNegSigns: string | undefined, _simpleMath: string) => {
+		output = output.replace(ComplexMathRegExpG, (_, _functionName: string | undefined, _functionArgs: string, _multiplier: string | undefined, _posNegSigns: string | undefined, _simpleMath: string, ...rest) => {
+			// get the offset of this match
+			const offset = rest.find(arg => typeof arg === "number") as number;
+			// check the character previous to this match to see if it is a ")"; if so, let's make that implicit multiply explicit; "*"
+			const star = _posNegSigns === undefined && output[offset - 1] === ")" ? "*" : "";
+
 			// if (!allowSpoilers && unpipe(_).hasPipes) return _;
 
 			// do we need pipes in the return value?
@@ -109,7 +114,7 @@ export function doComplex(input: string): string {
 				// do the math
 				const result = SageMath[functionName](...functionArgs);
 				// return a string
-				return retVal(result);
+				return star + retVal(result);
 			}
 
 			const unpipeResults = unpipe(_simpleMath);
@@ -123,7 +128,7 @@ export function doComplex(input: string): string {
 			// handle a multiplier
 			if (_multiplier !== undefined) {
 				// return the new math so that it can be reprocessed
-				return retVal(`${_multiplier}*${doSimple(unpiped)}`);
+				return star + retVal(`${_multiplier}*${doSimple(unpiped)}`);
 			}
 
 			if (_posNegSigns !== undefined) {
@@ -134,7 +139,7 @@ export function doComplex(input: string): string {
 			// handle parentheses with simple math
 			const simpleResults = doSimple(unpiped);
 			const reapplyResults = reapplySign("("+unpiped+")", simpleResults);
-			return retVal(`${reapplyResults}`);
+			return star + retVal(`${reapplyResults}`);
 		});
 	}
 
