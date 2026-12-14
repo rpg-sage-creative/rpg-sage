@@ -45,8 +45,8 @@ export function processDiceMacroCall(diceString: string, macroTiers: DiceMacroBa
 		}
 
 		// ensure we have a default *and* a minimum of 1
-		let rollCount = Math.max(1, prefix?.rollCount ?? 1);
-		while (rollCount--) {
+		const rollCount = Math.max(1, prefix?.rollCount ?? 1);
+		for (let i = rollCount; i > 0; i--) {
 			output.push(dice);
 		}
 	}

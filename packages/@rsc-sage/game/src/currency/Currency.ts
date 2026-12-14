@@ -298,15 +298,15 @@ implements Comparable<AnyCurrency> {
 			return this.zeroOut();
 		}
 
-		let iterations = Math.abs(times) - 1;
+		const iterations = Math.abs(times) - 1;
 		if (iterations > 0) {
 			// clone this so that we add the same amount each time
 			const clone = this.clone();
 
 			// add while we still have iterations
-			while (iterations--) {
+			for (let i = iterations; i > 0; i--) {
 				this.add(clone);
-			};
+			}
 
 			// invert the negative sign if we multiple by a negative, then refresh the cached values so toValue reflects the debt
 			if (times < 0) {

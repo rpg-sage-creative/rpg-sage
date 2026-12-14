@@ -101,6 +101,10 @@ describe("BulkP20", () => {
 			expect(new BulkP20(5).multiply(0).isNegligible).toBe(true);
 		});
 
+		test("multiply by a negative count yields a negligible bulk (regression: infinite loop)", () => {
+			expect(new BulkP20(5).multiply(-1).isNegligible).toBe(true);
+		});
+
 	});
 
 	describe("statics", () => {

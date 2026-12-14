@@ -155,6 +155,11 @@ describe("Table", () => {
 			expect(results.rolls).toBe(2);
 		});
 
+		test("a negative roll count yields no results (regression: infinite loop)", () => {
+			const table = new Table("R5", [ new TableItem(1,"a") ]);
+			expect(table.roll(-1).items).toEqual([]);
+		});
+
 	});
 
 });
@@ -306,6 +311,15 @@ describe("NextTableInfo", () => {
 		seeded(1, 1); // both dice roll 1 -> times 1 each; neg subtracts item[1] from item[0]
 		const info = new NextTableInfo("A|B", "1d4|1d4", "-2");
 		expect(info.items.map(item => item.times)).toEqual([ 0, 1 ]);
+	});
+
+	test("negative times after subtraction rolls nothing from that table (regression: infinite loop)", () => {
+		new Table("NegA", [ new TableItem(1,"a") ]);
+		new Table("NegB", [ new TableItem(1,"b") ]);
+		seeded(3, 1, 1, 1, 1); // items[1] rolls 3 first, items[0] rolls 1 -> times -2; then three NegB rolls
+		const info = new NextTableInfo("NegA|NegB", "1d4|1d4", "-2");
+		expect(info.items.map(item => item.times)).toEqual([ -2, 3 ]);
+		expect(info.roll().map(result => result.item?.label)).toEqual([ "b", "b", "b" ]);
 	});
 
 	test("QUIRK: a target with no dice string throws while parsing the empty die", () => {

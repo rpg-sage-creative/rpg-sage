@@ -176,11 +176,11 @@ export class NextTableInfo {
 		let neg = false;
 		let target: string, dice: string, times: string;
 		let parts: [string, string | undefined], desc: Optional<string>;
-		let count: number = Math.max(targetsArray.length, diceArray.length, timesArray.length);
-		while (count--) {
-			target = targetsArray[count] || targetsArray[0];
-			dice = diceArray[count] || diceArray[0];
-			times = timesArray[count] || timesArray[0] || "1";
+		const count: number = Math.max(targetsArray.length, diceArray.length, timesArray.length);
+		for (let index = count - 1; index >= 0; index--) {
+			target = targetsArray[index] || targetsArray[0];
+			dice = diceArray[index] || diceArray[0];
+			times = timesArray[index] || timesArray[0] || "1";
 			neg = times.startsWith("-");
 			if (neg) {
 				times = times.slice(1);
@@ -191,7 +191,7 @@ export class NextTableInfo {
 			desc = parts.length > 1 ? parts[1]!.split(")")[0]!.trim() : null;
 
 			const parsedDice = DiceGroup.parse(dice)?.children[0]!;
-			this.items[count] = {
+			this.items[index] = {
 				tableName: target,
 				dice: parsedDice,
 				times: parsedDice.roll().total,
@@ -213,12 +213,12 @@ export class NextTableInfo {
 			spread: number,
 			value: number;
 
-		for (let index = nextItems.length; index--;) {
+		for (let index = nextItems.length - 1; index >= 0; index--) {
 			nextItem = nextItems[index]!;
 			//TODO: Nest the Times roll as a special table to show what was rolled on it
 			nextTable = allTables[nextItem.tableName]!;
 			spread = nextTable.getTotalSpread();
-			for (let loopIndex = nextItem.times; loopIndex--;) {
+			for (let loopIndex = nextItem.times; loopIndex > 0; loopIndex--) {
 				value = rollDie(spread);
 				nextResults = <TRI>nextTable.createTableResultsItem(value);
 				nextResults.descriptor = nextItem.descriptor;
@@ -242,11 +242,10 @@ export class TableResults<TI extends TableItem> {
 
 		const totalSpread: number = table.getTotalSpread(),
 			items = this.items;
-		let counter = rolls,
-			value: number;
-		while (counter--) {
+		let value: number;
+		for (let counter = rolls; counter > 0; counter--) {
 			value = rollDie(totalSpread);
-			items[counter] = table.createTableResultsItem(value);
+			items[counter - 1] = table.createTableResultsItem(value);
 		}
 	}
 	public toString(): string {
@@ -294,18 +293,15 @@ export class TableResultsItem<TI extends TableItem> {
 	public getUniqueLabels(): string[] {
 		let labels: OrNull<string>[] = [this.item?.label ?? null];
 		const items = this.items ?? [];
-		let itemIndex = items.length;
-		if (itemIndex > 0) {
-			while (itemIndex--) {
-				labels = labels.concat(items[itemIndex]!.getUniqueLabels());
-			}
+		for (let itemIndex = items.length - 1; itemIndex >= 0; itemIndex--) {
+			labels = labels.concat(items[itemIndex]!.getUniqueLabels());
 		}
 		return labels.filter(toUniqueDefined);
 	}
 	public toHtmlString(tabLevel: number): string {
 		let html = "<div class='Result'><table><tr>";
 
-		for (let tabIndex = tabLevel; tabIndex--;) {
+		for (let tabIndex = tabLevel - 1; tabIndex >= 0; tabIndex--) {
 			html += `<td class='Tab'>${tabIndex > 0 ? "" : "&#8627;"}</td>`;
 		}
 

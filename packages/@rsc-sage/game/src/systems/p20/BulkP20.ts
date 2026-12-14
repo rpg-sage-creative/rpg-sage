@@ -77,7 +77,7 @@ export class BulkP20 {
 
 	public multiply(count: number): BulkP20 {
 		const bulk = new BulkP20();
-		for (let i = count; i--;) {
+		for (let i = count; i > 0; i--) {
 			bulk.add(this);
 		}
 		return bulk;
