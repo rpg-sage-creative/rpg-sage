@@ -63,4 +63,24 @@ describe("createTestRegExp", () => {
 		expect(groups("AC 5 vs ac 9", ["vs ac", "AC"])).toMatchObject({ testAlias:"AC" });
 	});
 
+	test("throws when given no aliases", () => {
+		expect(() => createTestRegExp([])).toThrow(/one or more aliases/);
+	});
+
+	test("throws when an alias is blank", () => {
+		expect(() => createTestRegExp(["", "AC"])).toThrow(/non-blank with no leading\/trailing spaces/);
+		expect(() => createTestRegExp(["  "])).toThrow(/non-blank with no leading\/trailing spaces/);
+	});
+
+	test("throws when an alias has leading or trailing spaces", () => {
+		expect(() => createTestRegExp([" ac"])).toThrow(/non-blank with no leading\/trailing spaces/);
+		expect(() => createTestRegExp(["ac "])).toThrow(/non-blank with no leading\/trailing spaces/);
+	});
+
+	test("cache keys distinguish comma-containing aliases", () => {
+		expect(createTestRegExp(["a,b"])).not.toBe(createTestRegExp(["a","b"]));
+		expect(groups("1 a,b 5", ["a,b"])).toMatchObject({ testAlias:"a,b" });
+		expect(groups("1 b 5", ["a","b"])).toMatchObject({ testAlias:"b" });
+	});
+
 });
