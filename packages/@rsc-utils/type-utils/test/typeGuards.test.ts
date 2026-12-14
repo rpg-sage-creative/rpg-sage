@@ -8,6 +8,7 @@ import {
 	isFiniteNumber,
 	isIntegerString,
 	isNegativeZero,
+	isNonEmptyArrayOf,
 	isNull,
 	isNullOrUndefined,
 	isNumber,
@@ -86,6 +87,37 @@ describe("typeGuards", () => {
 			const map = new Map<string, string>([["-0", "neg"]]);
 			expect(isNegativeZero(Number("-0"))).toBe(true);
 			expect(map.has("0")).toBe(false);
+		});
+	});
+
+	describe("isNonEmptyArrayOf", () => {
+		const isEven = (value: unknown): value is number => typeof(value) === "number" && value % 2 === 0;
+
+		test(`isNonEmptyArrayOf([2,4], isEven) === true`, () => expect(isNonEmptyArrayOf([2,4], isEven)).toBe(true));
+		test(`isNonEmptyArrayOf([], isEven) === false — empty array`, () => expect(isNonEmptyArrayOf([], isEven)).toBe(false));
+		test(`isNonEmptyArrayOf([1,2], isEven) === false — one invalid element`, () => expect(isNonEmptyArrayOf([1,2], isEven)).toBe(false));
+		test(`isNonEmptyArrayOf("ac", isEven) === false — string is not an array`, () => expect(isNonEmptyArrayOf("ac", isEven)).toBe(false));
+		test(`isNonEmptyArrayOf({ length: 2 }, isEven) === false — array-likes are rejected (Array.isArray contract)`, () => expect(isNonEmptyArrayOf({ length: 2 }, isEven)).toBe(false));
+		test(`isNonEmptyArrayOf(null, isEven) === false`, () => expect(isNonEmptyArrayOf(null, isEven)).toBe(false));
+		test(`isNonEmptyArrayOf(undefined, isEven) === false`, () => expect(isNonEmptyArrayOf(undefined, isEven)).toBe(false));
+
+		test(`DESIGN: narrows unknown to T[] — the mapped values are typed number`, () => {
+			const value: unknown = [2, 4];
+			expect(isNonEmptyArrayOf(value, isEven)).toBe(true);
+			if (isNonEmptyArrayOf(value, isEven)) {
+				const doubled: number[] = value.map(n => n * 2); // compiles only when narrowed to number[]
+				expect(doubled).toEqual([4, 8]);
+			}
+		});
+
+		test(`validator short-circuits after the first invalid element`, () => {
+			let calls = 0;
+			const countingValidator = (value: unknown): value is number => { calls++; return typeof(value) === "number"; };
+			expect(isNonEmptyArrayOf([1, 2, 3], countingValidator)).toBe(true);
+			expect(calls).toBe(3);
+			calls = 0;
+			expect(isNonEmptyArrayOf([1, "x", 3], countingValidator)).toBe(false);
+			expect(calls).toBe(2); // stops at the invalid element
 		});
 	});
 

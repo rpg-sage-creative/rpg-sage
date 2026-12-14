@@ -4,6 +4,7 @@ export * from "./isDefined.js";
 export * from "./isFiniteNumber.js";
 export * from "./isIntegerString.js";
 export * from "./isNegativeZero.js";
+export * from "./isNonEmptyArrayOf.js";
 export * from "./isNull.js";
 export * from "./isNullOrUndefined.js";
 export * from "./isNumber.js";
