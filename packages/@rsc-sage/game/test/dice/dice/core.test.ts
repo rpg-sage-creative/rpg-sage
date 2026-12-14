@@ -109,6 +109,14 @@ describe("DicePart", () => {
 		expect(p.sortedRollData).toBe(data); // skipped — same reference
 	});
 
+	test("children getter tolerates cores without a children array", () => {
+		const dice = Dice.fromCore({ objectType:"Dice", gameType:0, id:"1" } as any);
+		expect(dice.children).toEqual([]);
+		expect(dice.hasSecret).toBe(false);
+		const group = DiceGroup.fromCore({ objectType:"DiceGroup", gameType:0, id:"2" } as any);
+		expect(group.children).toEqual([]);
+	});
+
 	test("roll sums the seeded dice into total", () => {
 		const dp = part({ count:2, sides:6 });
 		seeded(3, 4);

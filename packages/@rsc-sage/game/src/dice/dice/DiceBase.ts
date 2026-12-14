@@ -31,7 +31,7 @@ export abstract class DiceBase<
 	public get children(): ChildType[] {
 		if (!this._children) {
 			const childClass = (this.constructor as typeof DiceBase).Child;
-			this._children = this.core.children.map(childCore => childClass.fromCore(childCore));
+			this._children = this.core.children?.map(childCore => childClass.fromCore(childCore)) ?? [];
 		}
 		return this._children;
 	}
