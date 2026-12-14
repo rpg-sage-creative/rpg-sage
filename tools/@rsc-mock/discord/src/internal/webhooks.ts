@@ -1,7 +1,7 @@
-import { Collection, User, Webhook, type ChannelWebhookCreateOptions, type Embed, type Snowflake, type TextChannel, type ThreadChannel, type WebhookMessageCreateOptions } from "discord.js";
+import { Collection, User, Webhook, type ChannelWebhookCreateOptions, type Snowflake, type TextChannel, type ThreadChannel, type WebhookMessageCreateOptions } from "discord.js";
 import type { MockDiscordClient } from "../MockDiscordClient.js";
 import { construct, generateSnowflake } from "./construct.js";
-import { createMockMessage } from "./messages.js";
+import { createMockMessage, toRawComponents, toRawEmbeds } from "./messages.js";
 
 /** Creates a webhook for the channel, persists it in the client registry, and patches its send. */
 export function createMockWebhook(client: MockDiscordClient, channel: TextChannel | ThreadChannel, options?: ChannelWebhookCreateOptions): Webhook {
@@ -34,11 +34,15 @@ function patchWebhookMethods(client: MockDiscordClient, webhook: Webhook, channe
 			bot: true,
 		}]);
 
-		const embeds = Array.isArray(payload.embeds)
-			? payload.embeds.map(embed => typeof (embed as Embed).toJSON === "function" ? (embed as Embed).toJSON() : embed)
-			: [];
+		const embeds = toRawEmbeds(Array.isArray(payload.embeds) ? payload.embeds as unknown[] : undefined);
 
-		const message = createMockMessage(client, channel, { content: payload.content ?? "", author, embeds, webhookId: webhook.id });
+		const message = createMockMessage(client, channel, {
+			content: payload.content ?? "",
+			author,
+			embeds,
+			components: toRawComponents(Array.isArray(payload.components) ? payload.components as unknown[] : undefined),
+			webhookId: webhook.id,
+		});
 		client.emit("messageCreate", message);
 		return message;
 	}) as typeof webhook.send;

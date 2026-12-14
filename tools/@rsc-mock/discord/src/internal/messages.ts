@@ -1,4 +1,4 @@
-import { Message, MessageType, SnowflakeUtil, type EmojiIdentifierResolvable, type MessageCreateOptions, type MessageEditOptions, type MessageReplyOptions, type TextChannel, type ThreadChannel, type User } from "discord.js";
+import { Message, MessageType, SnowflakeUtil, type Embed, type EmojiIdentifierResolvable, type MessageCreateOptions, type MessageEditOptions, type MessageReplyOptions, type TextChannel, type ThreadChannel, type User } from "discord.js";
 import type { MockDiscordClient } from "../MockDiscordClient.js";
 import { construct, generateSnowflake } from "./construct.js";
 import { addReaction } from "./reactions.js";
@@ -20,8 +20,27 @@ export type CreateMockMessageOptions = {
 	content?: string;
 	author?: User;
 	embeds?: unknown[];
+	components?: unknown[];
 	webhookId?: string;
 };
+
+/** Normalizes embeds (Embed instances or raw API data) to raw API data. */
+export function toRawEmbeds(embeds: unknown[] | undefined): Record<string, unknown>[] | undefined {
+	if (!embeds) {
+		return undefined;
+	}
+	return embeds.map(embed => typeof (embed as Embed).toJSON === "function" ? (embed as Embed).toJSON() : embed) as Record<string, unknown>[];
+}
+
+/** Normalizes components (builders/instances or raw API data) to raw API data. */
+export function toRawComponents(components: unknown[] | undefined): Record<string, unknown>[] | undefined {
+	if (!components) {
+		return undefined;
+	}
+	return components.map(component => typeof (component as { toJSON?: () => unknown }).toJSON === "function"
+		? (component as { toJSON: () => unknown }).toJSON()
+		: component) as Record<string, unknown>[];
+}
 
 /**
  * Creates a Message in the channel, persists it (channel cache + client registry), and patches its
@@ -44,6 +63,7 @@ export function createMockMessage(client: MockDiscordClient, channel: TextChanne
 		mention_roles: [],
 		attachments: [],
 		embeds: options.embeds ?? [],
+		components: options.components ?? [],
 		pinned: false,
 		flags: 0,
 	};
@@ -86,8 +106,13 @@ export function patchMessageMethods(client: MockDiscordClient, message: MockGuil
 	}) as typeof message.delete;
 
 	message.reply = (async (options: string | MessageReplyOptions) => {
-		const content = typeof options === "string" ? options : options.content ?? "";
-		const reply = createMockMessage(client, message.channel as TextChannel | ThreadChannel, { content, author: client.user ?? undefined });
+		const payload: MessageReplyOptions = typeof options === "string" ? { content: options } : options ?? {};
+		const reply = createMockMessage(client, message.channel as TextChannel | ThreadChannel, {
+			content: payload.content ?? "",
+			author: client.user ?? undefined,
+			embeds: toRawEmbeds(payload.embeds as unknown[] | undefined),
+			components: toRawComponents(payload.components as unknown[] | undefined),
+		});
 		client.emit("messageCreate", reply);
 		return reply;
 	}) as typeof message.reply;
@@ -96,8 +121,13 @@ export function patchMessageMethods(client: MockDiscordClient, message: MockGuil
 /** Patches the channel methods that would otherwise call the Discord REST API. */
 export function patchChannelMethods(client: MockDiscordClient, channel: TextChannel | ThreadChannel): void {
 	channel.send = (async (options?: MessageCreateOptions | string) => {
-		const content = typeof options === "string" ? options : options?.content ?? "";
-		const message = createMockMessage(client, channel, { content, author: client.user ?? undefined });
+		const payload: MessageCreateOptions = typeof options === "string" ? { content: options } : options ?? {};
+		const message = createMockMessage(client, channel, {
+			content: payload.content ?? "",
+			author: client.user ?? undefined,
+			embeds: toRawEmbeds(payload.embeds as unknown[] | undefined),
+			components: toRawComponents(payload.components as unknown[] | undefined),
+		});
 		client.emit("messageCreate", message);
 		return message;
 	}) as typeof channel.send;

@@ -282,6 +282,73 @@ describe("MockDiscordClient outbound", () => {
 		await client.destroy();
 	});
 
+	test("channel.send preserves embeds and components", async () => {
+		const client = new MockDiscordClient();
+
+		const sent = await client.mockChannel.send({
+			content: "pick one",
+			embeds: [{ title: "Options" }],
+			components: [{ type: 1, components: [{ type: 2, style: 1, label: "Yes", custom_id: "vote|yes" }] }],
+		});
+
+		expect(sent.content).toBe("pick one");
+		expect(sent.embeds[0].title).toBe("Options");
+		expect(sent.components.length).toBe(1);
+
+		const button = sent.resolveComponent("vote|yes") as { label?: string; customId?: string } | null;
+		expect(button?.label).toBe("Yes");
+		expect(button?.customId).toBe("vote|yes");
+
+		await client.destroy();
+	});
+
+	test("interaction reply preserves embeds and components", async () => {
+		const client = new MockDiscordClient();
+
+		client.on("interactionCreate", async i => {
+			if (i.isCommand()) {
+				await i.reply({
+					content: "choose",
+					embeds: [{ title: "Menu" }],
+					components: [{ type: 1, components: [{ type: 3, custom_id: "menu|1", options: [{ label: "A", value: "a" }] }] }],
+				});
+			}
+		});
+
+		await client.invoke("interactionCreate", { commandName: "menu" });
+
+		const sent = client.mockChannel.messages.cache.last();
+		expect(sent?.content).toBe("choose");
+		expect(sent?.embeds[0].title).toBe("Menu");
+		expect(sent?.resolveComponent("menu|1")).not.toBeNull();
+
+		await client.destroy();
+	});
+
+	test("interaction update replaces components on the original message", async () => {
+		const client = new MockDiscordClient();
+
+		const withButton = await client.mockChannel.send({
+			content: "pick one",
+			components: [{ type: 1, components: [{ type: 2, style: 1, label: "Yes", custom_id: "vote|yes" }] }],
+		});
+
+		let interaction: ButtonInteraction | undefined;
+		client.on("interactionCreate", i => { if (i.isButton()) interaction = i as ButtonInteraction; });
+
+		await client.invoke("interactionCreate", { customId: "vote|yes", message: withButton.id });
+		const button = interaction as ButtonInteraction;
+
+		expect(button.message?.resolveComponent("vote|yes")).not.toBeNull();
+
+		await button.update({ components: [] });
+
+		expect(button.message?.resolveComponent("vote|yes")).toBeNull();
+		expect(button.message?.content).toBe("pick one");
+
+		await client.destroy();
+	});
+
 	test("message.fetch resolves without touching the API", async () => {
 		const client = new MockDiscordClient();
 

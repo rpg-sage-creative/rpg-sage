@@ -3,7 +3,7 @@ import type { InvokeInteractionOptions } from "../invoke/types.js";
 import type { MockDiscordClient } from "../MockDiscordClient.js";
 import { MOCK_BOT_ID } from "../mockData/defaultMockData.js";
 import { construct, generateSnowflake } from "./construct.js";
-import { cloneMessage, createMockMessage, isTextBasedChannel, toApiUserData, type MockGuildMessage } from "./messages.js";
+import { cloneMessage, createMockMessage, isTextBasedChannel, toApiUserData, toRawComponents, toRawEmbeds, type MockGuildMessage } from "./messages.js";
 
 // discord-api-types enums are type-only exports in discord.js, so the raw values live here
 const INTERACTION_TYPE_APPLICATION_COMMAND = 2;
@@ -331,6 +331,7 @@ function createResponseMessage(client: MockDiscordClient, interaction: Interacti
 		content: payload.content ?? "",
 		author: client.user ?? undefined,
 		embeds: toRawEmbeds(payload.embeds),
+		components: toRawComponents(payload.components),
 	});
 }
 
@@ -354,22 +355,25 @@ function applyPayloadToMessage(message: Message, options: unknown): void {
 	if (embeds) {
 		message.embeds = embeds.map(raw => construct<Embed>(Embed, [raw]));
 	}
+	const components = toRawComponents(payload.components);
+	if (components) {
+		// reuse discord.js's own component construction via a throwaway message patch
+		const scratch = construct<Message>(Message, [message.client, { components }]);
+		message.components = scratch.components;
+	}
 	message.editedTimestamp = Date.now();
 }
 
-type ResponsePayload = { content?: string; embeds?: unknown[] };
+type ResponsePayload = { content?: string; embeds?: unknown[]; components?: unknown[] };
 
 function toResponsePayload(options: unknown): ResponsePayload {
 	if (typeof options === "string") {
 		return { content: options };
 	}
-	const payload = (options ?? {}) as { content?: string; embeds?: unknown[] };
-	return { content: payload.content, embeds: Array.isArray(payload.embeds) ? payload.embeds : undefined };
-}
-
-function toRawEmbeds(embeds: unknown[] | undefined): Record<string, unknown>[] | undefined {
-	if (!embeds) {
-		return undefined;
-	}
-	return embeds.map(embed => typeof (embed as Embed).toJSON === "function" ? (embed as Embed).toJSON() : embed) as Record<string, unknown>[];
+	const payload = (options ?? {}) as { content?: string; embeds?: unknown[]; components?: unknown[] };
+	return {
+		content: payload.content,
+		embeds: Array.isArray(payload.embeds) ? payload.embeds : undefined,
+		components: Array.isArray(payload.components) ? payload.components : undefined,
+	};
 }
