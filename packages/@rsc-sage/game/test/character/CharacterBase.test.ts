@@ -119,6 +119,14 @@ describe("CharacterBase", () => {
 			expect(char().setSheetRef(null)).toBe(false);
 		});
 
+		test("setSheetRef(null) reports changed when only a legacy messageId exists", () => {
+			const core:any = { messageId:"m" };
+			const c = char(core);
+			expect(c.setSheetRef(null)).toBe(true);
+			expect(core.messageId).toBeUndefined();
+			expect(c.hasSheetRef).toBe(false);
+		});
+
 	});
 
 	describe("sheet values", () => {

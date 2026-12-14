@@ -101,7 +101,7 @@ export abstract class CharacterBase<
 			this.core.sheetRef = { channelId, guildId, messageId };
 
 		}else {
-			changed = !!this.core.sheetRef;
+			changed = !!this.core.sheetRef || !!this.core.messageId;
 			this.core.sheetRef = undefined;
 		}
 		if (this.core.messageId) delete this.core.messageId;
