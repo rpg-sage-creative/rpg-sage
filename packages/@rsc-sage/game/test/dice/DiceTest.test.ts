@@ -104,3 +104,41 @@ describe("DiceTest.parseData", () => {
 	});
 
 });
+
+describe("DiceTest.fromTarget", () => {
+
+	enum NumericTargetEnum { Ac = 1, DC = 2 }
+	const constObjectTarget = { ac: 1, dc: 2 };
+
+	test("converts via a numeric enum (reverse-mapped keys)", () => {
+		expect(DiceTest.fromTarget({ type:1, value:15, hidden:false } as any, NumericTargetEnum, DiceTestType.GreaterThanOrEqual))
+			.toMatchObject({ type:DiceTestType.GreaterThanOrEqual, value:15, alias:"ac" });
+	});
+
+	test("converts via a const-object enum (string keys — the EnumLike contract)", () => {
+		expect(DiceTest.fromTarget({ type:2, value:10, hidden:true } as any, constObjectTarget, DiceTestType.LessThanOrEqual))
+			.toMatchObject({ type:DiceTestType.LessThanOrEqual, value:10, hidden:true, alias:"dc" });
+	});
+
+	test("resolves a string-typed data.type case-insensitively", () => {
+		expect(DiceTest.fromTarget({ type:"DC", value:12, hidden:false } as any, constObjectTarget, DiceTestType.GreaterThan))
+			.toMatchObject({ type:DiceTestType.GreaterThan, value:12, alias:"dc" });
+		expect(DiceTest.fromTarget({ type:"AC", value:9, hidden:false } as any, NumericTargetEnum, DiceTestType.Equal))
+			.toMatchObject({ type:DiceTestType.Equal, value:9, alias:"ac" });
+	});
+
+	test("prefers a parseable alias over the enum lookup", () => {
+		expect(DiceTest.fromTarget({ type:1, value:7, hidden:false, alias:"lt" } as any, constObjectTarget, DiceTestType.Equal))
+			.toMatchObject({ type:DiceTestType.LessThan, value:7 });
+	});
+
+	test("returns undefined for a type outside the enum — no shape passthrough", () => {
+		expect(DiceTest.fromTarget({ type:99, value:5 } as any, constObjectTarget, DiceTestType.Equal)).toBeUndefined();
+	});
+
+	test("returns undefined for null/undefined data", () => {
+		expect(DiceTest.fromTarget(null, constObjectTarget, DiceTestType.Equal)).toBeUndefined();
+		expect(DiceTest.fromTarget(undefined, constObjectTarget, DiceTestType.Equal)).toBeUndefined();
+	});
+
+});

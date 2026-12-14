@@ -2,7 +2,7 @@ import { Logger } from "@rsc-utils/logger-utils";
 import { unpipe } from "@rsc-utils/quoted-string-utils";
 import { unwrap } from "@rsc-utils/string-utils";
 import type { TokenData, TokenParsers } from "@rsc-utils/token-string-utils";
-import type { EnumLike, Optional } from "@rsc-utils/type-utils";
+import { Enum, type EnumLike, type Optional } from "@rsc-utils/type-utils";
 import { createTestRegExp } from "../utils/createTestRegExp.js";
 
 /**
@@ -228,22 +228,22 @@ export class DiceTest {
 	}
 
 	public static fromTarget<Key extends string, Type extends number>(data: Optional<DiceTargetData<Type> | DiceTestData>, targetEnum: EnumLike<Key, Type>, defTestType: DiceTestType): DiceTestData | undefined {
-		if (data) {
-			if ("alias" in data && data.alias) {
-				const testType = parseDiceTestType(data.alias);
-				if (testType) {
-					return DiceTest.createData(testType, data.value, data.hidden);
-				}
-			}
-			if (data.type in targetEnum) {
-				/** @todo figure out all this casting nonsense and try to make it go away ... or simplify it */
-				const key = targetEnum[data.type as unknown as keyof typeof targetEnum] as unknown as Key;
-				return DiceTest.createData(defTestType, data.value, data.hidden, key.toLowerCase());
-			}else {
-				Logger.package("@rsc-sage/game").error({ data, targetEnum, defTestType }, `Invalid targetToTest arguments`);
+		if (!data) {
+			return undefined;
+		}
+		if ("alias" in data && data.alias) {
+			const testType = parseDiceTestType(data.alias);
+			if (testType) {
+				return DiceTest.createData(testType, data.value, data.hidden);
 			}
 		}
-		return data as DiceTestData;
+		const resolved = Enum.parse(targetEnum, data.type);
+		const key = resolved === undefined ? undefined : Enum.keys(targetEnum).find(k => targetEnum[k] === resolved);
+		if (key) {
+			return DiceTest.createData(defTestType, data.value, data.hidden, key.toLowerCase());
+		}
+		Logger.package("@rsc-sage/game").error({ data, targetEnum, defTestType }, `Invalid targetToTest arguments`);
+		return undefined;
 	}
 
 	/** Parses the given TokenData into DiceTestData */
