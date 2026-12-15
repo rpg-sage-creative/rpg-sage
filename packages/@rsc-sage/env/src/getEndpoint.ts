@@ -1,15 +1,16 @@
+import type { AwsRegion } from "@rsc-utils/aws-utils";
 import { parseBoolean, type Optional } from "@rsc-utils/type-utils";
 import { getAwsRegion } from "./getAwsRegion.js";
 import { getFromProcessSafely } from "./getFromProcess.js";
 import { getPort } from "./getPort.js";
-import type { Region, ValidatorArg } from "./types.js";
+import type { ValidatorArg } from "./types.js";
 
 export type AppServerEndpoint = {
 	secure: boolean;
 	hostname: string;
 	port: number;
 
-	region?: Region;
+	region?: AwsRegion;
 	/** does this endpoint have a hostname and port */
 	valid: boolean;
 };
@@ -25,7 +26,7 @@ export function getEndpoint(server: string): Partial<AppServerEndpoint> {
 		const booleanValidator = (value: Optional<ValidatorArg>): value is boolean | `${boolean}` => {
 			return parseBoolean(value) !== undefined;
 		};
-		const hostnameValidator = (value: Optional<ValidatorArg>, region?: Region): value is string => {
+		const hostnameValidator = (value: Optional<ValidatorArg>, region?: AwsRegion): value is string => {
 			const stringValue = String(value);
 			return /^\d+(\.\d+){3}$/.test(stringValue)
 				|| stringValue.includes(`.lambda-url.${region}.on.aws`)
