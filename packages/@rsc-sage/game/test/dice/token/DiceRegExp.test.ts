@@ -45,4 +45,14 @@ describe("DiceRegExp", () => {
 		expect(DiceRegExp.test("abc")).toBe(false);
 	});
 
+	test("a count without a die size still does not match", () => {
+		expect(DiceRegExp.test("2 d")).toBe(false);
+	});
+
+	test("QUIRK: spaces between count and die are not allowed — '2 d6' matches only the trailing 'd6' (user ruling 2026-12-15)", () => {
+		const match = DiceRegExp.exec("2 d6");
+		expect(match?.[0]).toBe("d6");
+		expect(match?.groups?.dieCount).toBeUndefined();
+	});
+
 });
