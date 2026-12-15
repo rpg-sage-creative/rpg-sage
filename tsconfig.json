@@ -148,6 +148,9 @@
 		// no workspace dependencies (discord.js only — Spacebar is Discord-compatible)
 		{ "path": "./tools/@rsc-mock/spacebar" },
 
+		// no workspace dependencies (stoat.js only)
+		{ "path": "./tools/@rsc-mock/stoat" },
+
 		// uses/triggers aws/class/collection/color/date/fs/id/json/logger/string/type/url + env
 		{ "path": "./packages/@rsc-sage/data" },
 

@@ -1,0 +1,23 @@
+{
+	"name": "@rsc-mock/stoat",
+	"version": "0.1.0",
+	"license": "LGPL-3.0-or-later",
+	"private": true,
+	"main": "build/index.js",
+	"type": "module",
+	"devDependencies": {
+		"@rsc-tools/dev-scripts": "workspace:",
+		"@types/node": "^24.12.2",
+		"typescript": "^7.0.2",
+		"vitest": "^4.1.11"
+	},
+	"dependencies": {
+		"@solid-primitives/set": "^0.7.1",
+		"stoat-api": "0.8.9-4",
+		"stoat.js": "^7.3.6",
+		"ulid": "^2.4.0"
+	},
+	"scripts": {
+		"build::create-indexes": "[ -d './src' ] && pnpm dev-scripts create-indexes"
+	}
+}

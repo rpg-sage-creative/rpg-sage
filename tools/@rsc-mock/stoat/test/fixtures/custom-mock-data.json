@@ -1,0 +1,29 @@
+{
+	"users": [
+		{ "id": "01HK153X00JANE0000000000A1", "username": "JaneDoe", "displayName": "Jane" },
+		{ "id": "01HK153X00JANE0000000000A2", "username": "JohnDoe" }
+	],
+	"servers": [
+		{
+			"id": "01HK153X00JANE0000000000B1",
+			"name": "Jane's Server",
+			"ownerId": "01HK153X00JANE0000000000A1",
+			"roles": [
+				{ "id": "01HK153X00JANE0000000000C1", "name": "JaneRole" }
+			],
+			"members": [
+				{ "userId": "01HK153X00JANE0000000000A1", "roles": ["01HK153X00JANE0000000000C1"] },
+				{ "userId": "01HK153X00JANE0000000000A2" }
+			],
+			"channels": [
+				{
+					"id": "01HK153X00JANE0000000000D1",
+					"name": "jane-channel",
+					"messages": [
+						{ "content": "hello from jane's server", "authorId": "01HK153X00JANE0000000000A1" }
+					]
+				}
+			]
+		}
+	]
+}
