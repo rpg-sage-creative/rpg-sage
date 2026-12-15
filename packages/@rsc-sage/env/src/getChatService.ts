@@ -4,6 +4,6 @@
  * A single running instance will connect to a single Service.
  * This will tell the code us what the currently running instance is connected to.
  */
-export function getChatService(): "discord" | "fluxer" | "stoat" {
+export function getChatService(): "discord" | "fluxer" | "spacebar" {
 	return "discord";
 }

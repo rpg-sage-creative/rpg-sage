@@ -31,6 +31,6 @@ type Results = Result[] | undefined;
 export async function sendTo(sendArgs: SendToArgs, splitOptions: SplitOptions): Promise<(Message | DiscordApiError | undefined)[] | undefined>;
 export async function sendTo(sendArgs: SendToArgs, splitOptions: SplitOptions, catchHandler: (err: unknown) => void): Promise<Message[] | undefined>;
 export async function sendTo(sendArgs: SendToArgs, splitOptions: SplitOptions, catchHandler?: (err: unknown) => void): Promise<Results> {
-	/** @todo include some indication of the chat client to know where to send the message: discord v stoat v fluxer */
+	/** @todo include some indication of the chat client to know where to send the message: discord v spacebar v fluxer */
 	return sendToDiscord(sendArgs, splitOptions, catchHandler as (err: unknown) => void);
 }
