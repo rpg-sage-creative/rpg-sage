@@ -1,0 +1,29 @@
+{
+	"users": [
+		{ "id": "6000000000000000001", "username": "JaneDoe", "displayName": "Jane" },
+		{ "id": "6000000000000000002", "username": "JohnDoe" }
+	],
+	"servers": [
+		{
+			"id": "7000000000000000001",
+			"name": "Jane's Server",
+			"ownerId": "6000000000000000001",
+			"roles": [
+				{ "id": "8000000000000000001", "name": "JaneRole" }
+			],
+			"members": [
+				{ "userId": "6000000000000000001", "roles": ["8000000000000000001"] },
+				{ "userId": "6000000000000000002" }
+			],
+			"channels": [
+				{
+					"id": "9000000000000000001",
+					"name": "jane-channel",
+					"messages": [
+						{ "content": "hello from jane's server", "authorId": "6000000000000000001" }
+					]
+				}
+			]
+		}
+	]
+}

@@ -145,6 +145,9 @@
 		// no workspace dependencies (@fluxerjs/core only)
 		{ "path": "./tools/@rsc-mock/fluxer" },
 
+		// no workspace dependencies (discord.js only — Spacebar is Discord-compatible)
+		{ "path": "./tools/@rsc-mock/spacebar" },
+
 		// uses/triggers aws/class/collection/color/date/fs/id/json/logger/string/type/url + env
 		{ "path": "./packages/@rsc-sage/data" },
 
