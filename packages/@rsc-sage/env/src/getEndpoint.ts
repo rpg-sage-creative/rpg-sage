@@ -3,7 +3,7 @@ import { parseBoolean, type Optional } from "@rsc-utils/type-utils";
 import { getAwsRegion } from "./getAwsRegion.js";
 import { getFromProcessSafely } from "./getFromProcess.js";
 import { getPort } from "./getPort.js";
-import type { ValidatorArg } from "./types.js";
+import type { EnvValidatorArg } from "./types.js";
 
 export type AppServerEndpoint = {
 	secure: boolean;
@@ -23,10 +23,10 @@ const _endpoints: Record<string, Partial<AppServerEndpoint>> = { };
  */
 export function getEndpoint(server: string): Partial<AppServerEndpoint> {
 	if (!_endpoints[server]) {
-		const booleanValidator = (value: Optional<ValidatorArg>): value is boolean | `${boolean}` => {
+		const booleanValidator = (value: Optional<EnvValidatorArg>): value is boolean | `${boolean}` => {
 			return parseBoolean(value) !== undefined;
 		};
-		const hostnameValidator = (value: Optional<ValidatorArg>, region?: AwsRegion): value is string => {
+		const hostnameValidator = (value: Optional<EnvValidatorArg>, region?: AwsRegion): value is string => {
 			const stringValue = String(value);
 			return /^\d+(\.\d+){3}$/.test(stringValue)
 				|| stringValue.includes(`.lambda-url.${region}.on.aws`)

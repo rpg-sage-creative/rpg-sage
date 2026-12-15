@@ -1,6 +1,6 @@
 import type { Optional } from "@rsc-utils/type-utils";
 import { getFromProcess } from "./getFromProcess.js";
-import type { CodeName, ValidatorArg } from "./types.js";
+import type { CodeName, EnvValidatorArg } from "./types.js";
 
 let _codeName: CodeName;
 
@@ -11,7 +11,7 @@ let _codeName: CodeName;
  */
 export function getCodeName(): CodeName {
 	if (!_codeName) {
-		const codeNameValidator = (value: Optional<ValidatorArg>): value is CodeName => {
+		const codeNameValidator = (value: Optional<EnvValidatorArg>): value is CodeName => {
 			return ["dev", "beta", "stable"].includes(value as string);
 		};
 

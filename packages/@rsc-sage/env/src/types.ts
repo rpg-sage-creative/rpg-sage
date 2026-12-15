@@ -1,11 +1,13 @@
 import type { Optional } from "@rsc-utils/type-utils";
 
+/** internal codeName for bot environments */
 export type CodeName = "dev" | "beta" | "stable";
 
+/** normalized environment name for bot environments */
 export type EnvironmentName = "development" | "test" | "production";
 
-/** @internal */
-export type ValidatorArg = string | number | boolean | string[];
+/** acceptable env arg data types */
+export type EnvValidatorArg = string | number | boolean | string[];
 
-/** @internal */
-export type Validator = (value: Optional<ValidatorArg>) => value is ValidatorArg;
+/** parser format for validating env args */
+export type EnvValidator = (value: Optional<EnvValidatorArg>) => value is EnvValidatorArg;

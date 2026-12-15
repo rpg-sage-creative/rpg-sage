@@ -1,6 +1,6 @@
 import { isSimpleNumberString, type Optional } from "@rsc-utils/type-utils";
 import { getFromProcess, getFromProcessSafely } from "./getFromProcess.js";
-import type { ValidatorArg } from "./types.js";
+import type { EnvValidatorArg } from "./types.js";
 
 const _ports: Record<string, number | null> = { };
 
@@ -13,7 +13,7 @@ export function getPort(server: string): number;
 export function getPort(server: string, ignoreMissing: boolean): number | undefined;
 export function getPort(server: string, ignoreMissing?: boolean): number | undefined {
 	if (!(server in _ports)) {
-		const numberValidator = (value: Optional<ValidatorArg>): value is number | `${number}` => {
+		const numberValidator = (value: Optional<EnvValidatorArg>): value is number | `${number}` => {
 			if (isSimpleNumberString(value)) {
 				const port = +value!;
 				// system ports are 0 - 1023; 65535 is unsigned 16-bit int max

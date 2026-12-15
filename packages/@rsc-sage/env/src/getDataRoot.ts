@@ -3,7 +3,7 @@ import type { Optional } from "@rsc-utils/type-utils";
 import { existsSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { getFromProcess } from "./getFromProcess.js";
-import type { ValidatorArg } from "./types.js";
+import type { EnvValidatorArg } from "./types.js";
 
 const pathMap = new Map<string, string>();
 
@@ -15,7 +15,7 @@ function _getDataRoot(): string {
 trace("_getDataRoot() -> !pathMap.get('')")
 		// initialize it if we don't have it
 
-		const dirValidator = (value: Optional<ValidatorArg>): value is string => typeof(value) === "string" ? existsSync(value) : false;
+		const dirValidator = (value: Optional<EnvValidatorArg>): value is string => typeof(value) === "string" ? existsSync(value) : false;
 
 		// get from settings
 		dataRoot = getFromProcess<string>(dirValidator, "dataRoot");
@@ -99,7 +99,7 @@ export function getDataRoot(dataPath?: string | string[], childPath?: string | s
  * @returns {string} either the given valid dataPath or the previous dataRoot (likely from getFromProcess; possibly throwing if dataRoot cannot be found)
  */
 function setDataRoot(dataPath: string): string {
-	const dirValidator = (value: Optional<ValidatorArg>): value is string => typeof(value) === "string" ? existsSync(value) : false;
+	const dirValidator = (value: Optional<EnvValidatorArg>): value is string => typeof(value) === "string" ? existsSync(value) : false;
 	if (dirValidator(dataPath)) {
 trace("dirValidator(dataPath) == "+dirValidator(dataPath))
 		pathMap.clear();

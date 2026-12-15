@@ -5,17 +5,17 @@ import { Logger } from "@rsc-utils/logger-utils";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { logAndReturn } from "./internal/logAndReturn.js";
-import type { Validator, ValidatorArg } from "./types.js";
+import type { EnvValidator, EnvValidatorArg } from "./types.js";
 
 //#region read the key from env.json as { key:"value" }
 
-let _json: Record<string, ValidatorArg>;
+let _json: Record<string, EnvValidatorArg>;
 
 /**
  * Looks for an environment variable in the ./config/env.json
  * @param key the key to check
  */
-function getFromEnvJson(key: string): ValidatorArg | undefined {
+function getFromEnvJson(key: string): EnvValidatorArg | undefined {
 	if (!_json) {
 		const path = join(".", "config", "env.json");
 		try {
@@ -83,7 +83,7 @@ let _getFromEnvJson: boolean | undefined;
  * @param keys the keys to check, in order
  * @returns
  */
-export function getFromProcessSafely<T>(test: Validator, ...keys: string[]): T | undefined {
+export function getFromProcessSafely<T>(test: EnvValidator, ...keys: string[]): T | undefined {
 	_getFromEnvJson ??= process.argv.includes("--getFromEnvJson");
 
 	for (const key of keys) {
@@ -122,7 +122,7 @@ export function getFromProcessSafely<T>(test: Validator, ...keys: string[]): T |
  * @param keys the keys to check, in order
  * @returns
  */
-export function getFromProcess<T>(test: Validator, ...keys: string[]): T {
+export function getFromProcess<T>(test: EnvValidator, ...keys: string[]): T {
 	const value = getFromProcessSafely(test, ...keys);
 	if (value !== undefined) {
 		return value as T;
