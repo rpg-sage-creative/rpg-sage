@@ -9,12 +9,19 @@ import type { SageCommand } from "../../model/SageCommand.js";
  * @returns
  */
 export function rollMath(_: SageCommand, input: string): TDiceOutput[] {
-	const result = processMath(input) ?? "INVALID!";
+	const result = processMath(input);
+
+	// any non-finite result is invalid: "(ERR)", "(NaN)", "Infinity", and other garbage
+	const hasInvalid = !Number.isFinite(+result);
+
+	// escape the "*" characters to make it markdown safe
+	const output = `${result} ${"\u27f5"} ${input.replace(/\*/g, "\\*")}`;
+
 	return [{
-		hasInvalid: result === "INVALID!",
+		hasInvalid,
 		hasSecret: false,
 		inlineOutput: result,
-		input: input,
-		output: `${result} ${"\u27f5"} ${input.replace(/\*/g, "\\*")}`
+		input,
+		output,
 	}];
 }
