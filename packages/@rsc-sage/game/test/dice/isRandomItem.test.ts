@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { isRandomItem } from "../../build/dice/isRandomItem.js";
+import { isRandomItem, RandomItemRegExp } from "../../build/dice/isRandomItem.js";
 
 describe("isRandomItem", () => {
 
@@ -29,6 +29,28 @@ describe("isRandomItem", () => {
 
 	test("two items suffice", () => {
 		expect(isRandomItem("[heads, tails]")).toBe(true);
+	});
+
+	test("DESIGN: documented prefix syntax with the # delimiter is detected", () => {
+		expect(isRandomItem("[2#a, b]")).toBe(true);
+		expect(isRandomItem("[gm#a, b]")).toBe(true);
+		expect(isRandomItem("[2u#a, b]")).toBe(true);
+	});
+
+	test("DESIGN: the verbose flag and spaces inside the prefix are detected", () => {
+		expect(isRandomItem("[2v#a, b]")).toBe(true);
+		expect(isRandomItem("[2 u#a, b]")).toBe(true);
+	});
+
+	test("DESIGN: the exported regex carries number/prefix/content groups for rollRandomItem", () => {
+		expect(RandomItemRegExp.exec("[2u#a, b]")?.groups).toMatchObject({ number:"2", prefix:"u", content:"a, b" });
+		expect(RandomItemRegExp.exec("[gm#a,b]")?.groups).toMatchObject({ number:"", prefix:"gm", content:"a,b" });
+	});
+
+	test("DESIGN: a double-bracketed list matches its inner span with clean content", () => {
+		expect(isRandomItem("[[a,b]]")).toBe(true);
+		expect(RandomItemRegExp.exec("[[a,b]]")?.groups).toMatchObject({ content:"a,b" });
+		expect(RandomItemRegExp.exec("[[2u#a,b,c]]")?.groups).toMatchObject({ number:"2", prefix:"u", content:"a,b,c" });
 	});
 
 });

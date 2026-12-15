@@ -1,3 +1,4 @@
+import type { TypedRegExp } from "@rsc-utils/regexp-utils";
 import { regex } from "regex";
 
 /**
@@ -11,37 +12,52 @@ import { regex } from "regex";
  *   [2s#a,b,c,d]  ->  RPG Sage would randomly select two of the 4 letters (allowing repeats) and display them sorted (but not a good sort).
  *   [gm#a,b,c,d]  ->  RPG Sage would randomly select one of the 4 letters and treat it as a "secret" roll (sending the results to the GM of the game or spoilering them if not game/GM found).
  *
- * @TODO / NOTE:
- * This regexp appears to be used to detect a random selection but it doesn't seem to be used to actually parse one.
- * The regexp that appears to be used to parse Random Item Selection is a little different.
- * RESOLVE THIS PROBLEM.
+ * This regex detects random item selection brackets `[]` and parses the match groups: number, prefix, and content.
+ * The prefix is an optional count, any combination of gm/u/s/v flags and spaces, then a required `#` delimiter.
+ * Detection requires 2+ items (a single-item bracket is not a selection) and matches anywhere in the value.
+ * @TODO alter the regexp to allow prefix to include alternate delimiters, such as ";"
  */
-const RandomItemRegExp = regex("i")`
+export const RandomItemRegExp = regex("i")`
 	\[
 
 	(
-		\d+     # number of items to select
-		(
-			gm  # gamemaster ... alias for secret dice
-			|
-			u   # unique
-			|
-			s   # sorted
-		)*
-		#       # end of prefix delimiter
+		# no number defaults to 1
+		(?<number> \d* )      # number of items to select
+
+		# flag-only prefixes are valid
+		(?<prefix>
+			(
+				\s            # allow spaces
+				|
+				gm            # gamemaster ... alias for secret dice
+				|
+				u             # unique
+				|
+				s             # sorted
+				|
+				v             # verbose
+			)*
+		)
+
+		\#                    # prefix delimiter — required when a prefix is present
 	)?
 
-	# first item
-	( [^,\]]+ )      # any characters NOT a comma or end bracket
-
-	# subesquent items
 	(
-		,            # comma
-		( [^,\]]+ )  # any characters NOT a comma or end bracket
-	)+
+		(?<content>
+			[^,\[\]]+         # first item — brackets excluded so [[a,b]] matches its inner span
+			( , [^,\[\]]+ )+  # one or more items following commas
+		)
+	)
 
 	\]
-`;
+` as TypedRegExp<{
+	/** integer as string or undefined */
+	number?: `${number}`;
+	/** some combination of "gm", "u", "s", "v" (and spaces) */
+	prefix?: string;
+	/** comma separated list of values */
+	content: string;
+}>;
 
 /** Compares the value against regex to determine if it is a simple random item list. */
 export function isRandomItem(value: string): boolean {

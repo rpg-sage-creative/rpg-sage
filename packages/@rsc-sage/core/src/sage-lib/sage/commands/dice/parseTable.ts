@@ -54,7 +54,7 @@ function lineToTableItem(line: string): SimpleRollableTableItem | undefined {
 	return { min:minMax[0], max:minMax[1], text, children };
 }
 
-type ParsedTable = SimpleRollableTable & {
+export type ParsedTable = SimpleRollableTable & {
 	times?: number;
 	size?: "xxs" | "xs" | "s";
 };

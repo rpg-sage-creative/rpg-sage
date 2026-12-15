@@ -136,9 +136,22 @@ type ParseMatchOptions = BaseParseOptions & {
 	overrides?: DiscordDiceOverrides;
 	tableIterations?: number;
 };
+
+/**
+ * Tests the given match to see see what sort of bracket command it is.
+ * The given match value is not required to have brackets, but might have 2: "[[]]".
+ * The match is tested in the following order:
+ * - If the value is a url, we try to fetch a table from the url to roll on and return the results.
+ * - If the value is a table, we roll on the table and return the results.
+ * - If the value is dice, then dice are rolled and returned.
+ * - If the value is math, then the math is calculated and returned.
+ * - If teh value is random item selection, then the items are selected and returned.
+ * - Otherwise, an empty array is returned.
+ */
 async function parseMatch(match: string, options: ParseMatchOptions): Promise<TDiceOutput[]> {
 	const { processor, sageCommand, tableIterations = 0 } = options;
 	const noBraces = unwrap(match, "[]");
+	const singleBraces = `[${noBraces}]`;
 
 	const table = await fetchTableFromUrl(match) ?? parseTable(match);
 	if (table) {
@@ -152,20 +165,23 @@ async function parseMatch(match: string, options: ParseMatchOptions): Promise<TD
 		return tableResults;
 	}
 
-	const dice = await parseDiscordDice(`[${noBraces}]`, { processor, sageCommand });
+	const dice = await parseDiscordDice(singleBraces, { processor, sageCommand });
 	if (dice) {
 		// debug("dice", match);
 		const diceSort = sageCommand.diceSortType === 2 ? "noSort" : sageCommand.diceSortType === 1 ? "sort" : undefined; // NOSONAR
 		return dice.roll().toStrings(sageCommand.diceOutputType, diceSort);
 	}
+
 	if (isMath(match)) {
 		// verbose("math", match);
 		return rollMath(sageCommand, noBraces);
 	}
+
 	if (isRandomItem(match)) {
 		// verbose("simple", match);
-		return rollRandomItem(sageCommand, noBraces);
+		return rollRandomItem(sageCommand, match);
 	}
+
 	return [];
 }
 

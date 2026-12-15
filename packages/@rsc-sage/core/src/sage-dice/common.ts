@@ -185,10 +185,15 @@ export function gradeRoll(roll: TDiceRoll): DieRollGrade {
 export type TDiceLiteral = `${number}d${number}` | `${number}d${number}+${number}` | `${number}d${number}-${number}`;
 
 export type TDiceOutput = {
+	/** was there something wrong/invalid with the input or result? */
 	hasInvalid: boolean;
+	/** did the roll have the marker for a "secret roll", usually "secret" for dice and "gm" for random selection */
 	hasSecret: boolean;
+	/** the output for an inline result, usually posted as part of dialog when matching double "[[]]" */
 	inlineOutput: string;
+	/** the raw regexp match */
 	input: string,
+	/** the output for a normal result, usually a reply when matching single "[]" */
 	output: string;
 };
 

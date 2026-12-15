@@ -1,53 +1,18 @@
+import { RandomItemRegExp } from "@rsc-sage/game";
 import { randomItems } from "@rsc-utils/random-utils";
-import type { TypedRegExp } from "@rsc-utils/regexp-utils";
-import { regex } from "regex";
 import type { TDiceOutput } from "../../../../sage-dice/index.js";
 import type { SageCommand } from "../../model/SageCommand.js";
 
-type SecretPrefix = "gm";
-type SortPrefix = "s";
-type UniquePrefix = "u";
-type VerbosePrefix = "v";
-type Prefix = `${SecretPrefix|""}${SortPrefix|""}${UniquePrefix|""}${VerbosePrefix|""}`;
-
-type Groups = {
-	number?: `${number}`;
-	prefix?: Prefix;
-	content: string;
-};
-
-const MatchRegExp = regex("i")`
-	^
-	(
-		(?<number> \d* )
-		(?<prefix>
-			(
-				\s  # allow spaces
-				|
-				gm  # gamemaster (aka secret)
-				|
-				s   # sort
-				|
-				u   # unique
-				|
-				v   # verbose
-			)*
-		)
-		\#
-	)?
-	(?<content> .*? )
-	$
-` as TypedRegExp<Groups>;
-
 /**
  * Performs the random item selection and returns the results.
- * Input should be unwrapped, as in no [].
+ * Input should be the bracketed match, as in "[a,b]" — rollRandomItem is gated by isRandomItem.
  */
 export function rollRandomItem(_: SageCommand, input: string): TDiceOutput[] {
-	const match = MatchRegExp.exec(input);
+	const match = RandomItemRegExp.exec(input);
 	if (!match) return [];
 
 	const { number = 1, prefix, prefixLower = prefix?.toLowerCase(), content } = match.groups;
+
 	const count = +number;
 	const hasSecret = prefixLower?.includes("gm") === true;
 	const sort = prefixLower?.includes("s");
@@ -61,15 +26,20 @@ export function rollRandomItem(_: SageCommand, input: string): TDiceOutput[] {
 		selections.sort();
 	}
 
+	// comma separated selected values
 	const results = selections.length ? selections.join(", ") : "Ø"
+	// the normal output for a reply result (usually from "[]")
 	const output = `${results} \u27f5 ${input}`;
+	// the output for an inline result (usually from "[[]]")
 	const inlineOutput = verbose ? output : selections.join(", ");
+	// a valid random selection requires a count and options and selections
+	const hasInvalid = count < 1 || options.length < 1 || !selections.length
 
 	return [{
-		hasInvalid: count > 0 && options.length > 0 && !selections.length,
+		hasInvalid,
 		hasSecret,
 		inlineOutput,
-		input: input,
+		input,
 		output,
 	}];
 }
