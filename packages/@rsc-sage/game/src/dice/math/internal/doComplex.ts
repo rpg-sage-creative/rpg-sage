@@ -81,7 +81,12 @@ export function hasComplex(value: string): boolean {
 /** @internal Replaces all instances of min/max/floor/ceil/round with the resulting calculated value. */
 export function doComplex(input: string): string {
 	let output = input;
+
+	// iterate while we have matches
 	while (ComplexMathRegExp.test(output)) {
+		// track value before changes
+		const before = output;
+
 		// because of the way the capture groups use or "|" our array args seem to be the same regardless of the capture group names ...
 		output = output.replace(ComplexMathRegExpG, (_, _functionName: string | undefined, _functionArgs: string, _multiplier: string | undefined, _posNegSigns: string | undefined, _simpleMath: string, ...rest) => {
 			// get the offset of this match
@@ -141,6 +146,9 @@ export function doComplex(input: string): string {
 			const reapplyResults = reapplySign("("+unpiped+")", simpleResults);
 			return star + retVal(`${reapplyResults}`);
 		});
+
+		// in case nothing changed (false positive), break out of the loop
+		if (before === output) break;
 	}
 
 	// return allowSpoilers ? cleanPipes(output) : output;
