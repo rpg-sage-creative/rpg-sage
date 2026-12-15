@@ -142,6 +142,9 @@
 		// no workspace dependencies (discord.js only)
 		{ "path": "./tools/@rsc-mock/discord" },
 
+		// no workspace dependencies (@fluxerjs/core only)
+		{ "path": "./tools/@rsc-mock/fluxer" },
+
 		// uses/triggers aws/class/collection/color/date/fs/id/json/logger/string/type/url + env
 		{ "path": "./packages/@rsc-sage/data" },
 

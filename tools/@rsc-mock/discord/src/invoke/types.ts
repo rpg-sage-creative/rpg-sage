@@ -33,6 +33,16 @@ export interface InvokeMessageDeleteOptions {
 	channel?: MockChannelRef;
 }
 
+/** Options for invoking `messageDeleteBulk`. Requires `messages` or `count`. */
+export interface InvokeMessageDeleteBulkOptions {
+	/** messages to delete (ids, instances, or content); takes precedence over `count` */
+	messages?: MockMessageRef[];
+	/** number of most recent messages in the target channel to delete */
+	count?: number;
+	/** channel used to find default messages; defaults to #MockDiscordChannel */
+	channel?: MockChannelRef;
+}
+
 /** Options for invoking `messageReactionAdd` / `messageReactionRemove`. */
 export interface InvokeReactionOptions {
 	/** emoji to react with, e.g. "🎲" or "<:name:id>" */
@@ -66,4 +76,4 @@ export interface InvokeInteractionOptions {
 }
 
 /** The client events that `MockDiscordClient.invoke` can simulate. */
-export type MockInvokeEvent = "messageCreate" | "messageUpdate" | "messageDelete" | "messageReactionAdd" | "messageReactionRemove" | "interactionCreate";
+export type MockInvokeEvent = "messageCreate" | "messageUpdate" | "messageDelete" | "messageDeleteBulk" | "messageReactionAdd" | "messageReactionRemove" | "interactionCreate";

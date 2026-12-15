@@ -1,5 +1,5 @@
 import { fileURLToPath } from "node:url";
-import { AutocompleteInteraction, ButtonInteraction, ChannelType, ChatInputCommandInteraction, Message, MessageType, ModalSubmitInteraction, PartialMessage, StringSelectMenuInteraction, type GuildMemberRoleManager, type OmitPartialGroupDMChannel, type TextChannel } from "discord.js";
+import { AutocompleteInteraction, ButtonInteraction, ChannelType, ChatInputCommandInteraction, Message, MessageType, ModalSubmitInteraction, PartialMessage, StringSelectMenuInteraction, type Guild, type GuildMemberRoleManager, type OmitPartialGroupDMChannel, type Snowflake, type TextChannel } from "discord.js";
 import { describe, expect, test, vi } from "vitest";
 import {
 	getAutocompleteResponse,
@@ -86,6 +86,50 @@ describe("MockDiscordClient login/destroy", () => {
 		expect(token).toBe("mock-token");
 		expect(onReady).toHaveBeenCalledOnce();
 		expect(client.user?.bot).toBe(true);
+
+		await client.destroy();
+	});
+
+	test("login() emits clientReady then guildCreate for every preloaded guild", async () => {
+		const client = new MockDiscordClient();
+
+		const order: string[] = [];
+		const guilds: Guild[] = [];
+		client.once("clientReady", () => { order.push("ready"); });
+		client.on("guildCreate", guild => { order.push(`guild:${guild.id}`); guilds.push(guild); });
+
+		await client.login("mock-token");
+
+		expect(order).toEqual(["ready", `guild:${MOCK_SERVER_ID}`]);
+		expect(guilds[0]).toBe(client.guilds.cache.get(MOCK_SERVER_ID));
+
+		await client.destroy();
+	});
+
+	test("login() resolves only after async guildCreate listeners finish", async () => {
+		const client = new MockDiscordClient();
+
+		let initialized = false;
+		client.on("guildCreate", async () => {
+			await new Promise(resolve => setTimeout(resolve, 5));
+			initialized = true;
+		});
+
+		await client.login("mock-token");
+
+		expect(initialized).toBe(true);
+
+		await client.destroy();
+	});
+
+	test("login() rejects when a lifecycle listener throws", async () => {
+		const client = new MockDiscordClient();
+
+		client.once("clientReady", () => {
+			throw new Error("ready failed");
+		});
+
+		await expect(client.login("mock-token")).rejects.toThrow("ready failed");
 
 		await client.destroy();
 	});
@@ -194,6 +238,57 @@ describe("MockDiscordClient invoke", () => {
 		expect(deleted.id).toBe(created.id);
 		expect(client.messagesById.has(created.id)).toBe(false);
 		expect(client.mockChannel.messages.cache.has(created.id)).toBe(false);
+
+		await client.destroy();
+	});
+
+	test("messageDeleteBulk removes the given messages and emits a Collection", async () => {
+		const client = new MockDiscordClient();
+
+		const first = await client.invoke("messageCreate", { content: "bulk 1" });
+		const second = await client.invoke("messageCreate", { content: "bulk 2" });
+		const keeper = await client.invoke("messageCreate", { content: "keep me" });
+
+		let receivedSize = 0;
+		let receivedFirstId: Snowflake | undefined;
+		client.on("messageDeleteBulk", messages => {
+			receivedSize = messages.size;
+			receivedFirstId = messages.first()?.id;
+		});
+
+		const deleted = await client.invoke("messageDeleteBulk", { messages: [first.id, second.id] });
+
+		expect(deleted.size).toBe(2);
+		expect(receivedSize).toBe(2);
+		expect(receivedFirstId).toBe(first.id);
+
+		expect(client.messagesById.has(first.id)).toBe(false);
+		expect(client.messagesById.has(second.id)).toBe(false);
+		expect(client.mockChannel.messages.cache.has(first.id)).toBe(false);
+		expect(client.mockChannel.messages.cache.get(keeper.id)).toBe(keeper);
+
+		await client.destroy();
+	});
+
+	test("messageDeleteBulk with count removes the most recent messages in the channel", async () => {
+		const client = new MockDiscordClient();
+
+		const before = client.mockChannel.messages.cache.size;
+		const oldest = client.mockChannel.messages.cache.first();
+
+		const deleted = await client.invoke("messageDeleteBulk", { count: 1 });
+
+		expect(deleted.size).toBe(1);
+		expect(client.mockChannel.messages.cache.size).toBe(before - 1);
+		expect(client.mockChannel.messages.cache.get(oldest?.id ?? "")).toBeDefined();
+
+		await client.destroy();
+	});
+
+	test("messageDeleteBulk requires messages or count", async () => {
+		const client = new MockDiscordClient();
+
+		await expect(client.invoke("messageDeleteBulk", {})).rejects.toThrow("requires messages or count");
 
 		await client.destroy();
 	});

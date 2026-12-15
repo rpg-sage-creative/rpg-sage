@@ -1,5 +1,5 @@
-import { Client, Message, MessageReaction, TextChannel, ThreadChannel, User, type Client as TClient, type ClientOptions, type Guild, type Interaction, type MessageReactionEventDetails, type Snowflake, type Webhook } from "discord.js";
-import type { InvokeInteractionOptions, InvokeMessageDeleteOptions, InvokeMessageOptions, InvokeMessageUpdateOptions, InvokeReactionOptions, MockChannelRef, MockInvokeEvent, MockMessageRef, MockUserRef } from "./invoke/types.js";
+import { Client, Collection, Message, MessageReaction, TextChannel, ThreadChannel, User, type Client as TClient, type ClientOptions, type Guild, type Interaction, type MessageReactionEventDetails, type Snowflake, type Webhook } from "discord.js";
+import type { InvokeInteractionOptions, InvokeMessageDeleteBulkOptions, InvokeMessageDeleteOptions, InvokeMessageOptions, InvokeMessageUpdateOptions, InvokeReactionOptions, MockChannelRef, MockInvokeEvent, MockMessageRef, MockUserRef } from "./invoke/types.js";
 import { buildMockWorld } from "./internal/buildMockWorld.js";
 import { createMockInteraction } from "./internal/interactions.js";
 import { cloneMessage, createMockMessage, isTextBasedChannel, type MockGuildMessage } from "./internal/messages.js";
@@ -60,17 +60,17 @@ export class MockDiscordClient extends Client {
 	}
 
 	/**
-	 * Never connects to the live API. Sets up the bot user (already done at construction),
-	 * emits "clientReady" on the next tick, and resolves with a mock token.
+	 * Never connects to the live API. Mirrors the gateway handshake: emits "clientReady", then
+	 * "guildCreate" for every preloaded guild, awaiting each listener — so `await client.login()`
+	 * is a deterministic "world is live" barrier and listener errors surface as rejections.
 	 */
 	public override async login(_token?: string): Promise<string> {
 		this.assertNotDestroyed();
 
-		queueMicrotask(() => {
-			if (!this.isDestroyed) {
-				this.emit("clientReady", this as unknown as TClient<true>);
-			}
-		});
+		await this.emitAndWait("clientReady", this as unknown as TClient<true>);
+		for (const guild of this.guilds.cache.values()) {
+			await this.emitAndWait("guildCreate", guild);
+		}
 
 		return "mock-token";
 	}
@@ -97,9 +97,10 @@ export class MockDiscordClient extends Client {
 	public async invoke(event: "messageCreate", options?: InvokeMessageOptions): Promise<MockGuildMessage>;
 	public async invoke(event: "messageUpdate", options?: InvokeMessageUpdateOptions): Promise<[oldMessage: MockGuildMessage, newMessage: MockGuildMessage]>;
 	public async invoke(event: "messageDelete", options?: InvokeMessageDeleteOptions): Promise<MockGuildMessage>;
+	public async invoke(event: "messageDeleteBulk", options?: InvokeMessageDeleteBulkOptions): Promise<Collection<Snowflake, MockGuildMessage>>;
 	public async invoke(event: "messageReactionAdd" | "messageReactionRemove", options: InvokeReactionOptions): Promise<[reaction: MessageReaction, user: User]>;
 	public async invoke(event: "interactionCreate", options: InvokeInteractionOptions): Promise<Interaction>;
-	public async invoke(event: MockInvokeEvent, options?: InvokeMessageOptions | InvokeMessageUpdateOptions | InvokeMessageDeleteOptions | InvokeReactionOptions | InvokeInteractionOptions): Promise<MockGuildMessage | [MockGuildMessage, MockGuildMessage] | [MessageReaction, User] | Interaction> {
+	public async invoke(event: MockInvokeEvent, options?: InvokeMessageOptions | InvokeMessageUpdateOptions | InvokeMessageDeleteOptions | InvokeMessageDeleteBulkOptions | InvokeReactionOptions | InvokeInteractionOptions): Promise<MockGuildMessage | Collection<Snowflake, MockGuildMessage> | [MockGuildMessage, MockGuildMessage] | [MessageReaction, User] | Interaction> {
 		this.assertNotDestroyed();
 
 		switch (event) {
@@ -133,6 +134,30 @@ export class MockDiscordClient extends Client {
 				message.channel?.messages.cache.delete(message.id);
 				await this.emitAndWait("messageDelete", message);
 				return message;
+			}
+
+			case "messageDeleteBulk": {
+				const opts = options as InvokeMessageDeleteBulkOptions | undefined;
+				const channel = this.resolveChannel(opts?.channel);
+
+				let targets: MockGuildMessage[];
+				if (opts?.messages?.length) {
+					targets = opts.messages.map(ref => this.resolveMessage(ref, channel));
+				} else if (opts?.count) {
+					targets = [...channel.messages.cache.values()].slice(-opts.count);
+				} else {
+					throw new Error("invoke('messageDeleteBulk') requires messages or count");
+				}
+
+				const deleted = new Collection<Snowflake, MockGuildMessage>();
+				for (const message of targets) {
+					this.messagesById.delete(message.id);
+					message.channel?.messages.cache.delete(message.id);
+					deleted.set(message.id, message);
+				}
+
+				await this.emitAndWait("messageDeleteBulk", deleted);
+				return deleted;
 			}
 
 			case "messageReactionAdd": {
