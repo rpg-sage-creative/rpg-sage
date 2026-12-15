@@ -79,6 +79,20 @@ describe("Table", () => {
 			expect(Table.rollByName("NoSuchTable")).toBeNull();
 		});
 
+		test("re-registering the same name throws instead of silently overwriting", () => {
+			new Table("DupName", []);
+			expect(() => new Table("DupName", [])).toThrow(/Table "DupName" is already registered/);
+		});
+
+		test("unregister removes a table so the name can be reused", () => {
+			new Table("TempName", []);
+			expect(Table.getByName("TempName")).not.toBeNull();
+			Table.unregister("TempName");
+			expect(Table.getByName("TempName")).toBeNull();
+			new Table("TempName", []);
+			expect(Table.getByName("TempName")).not.toBeNull();
+		});
+
 	});
 
 	describe("getItemByValue", () => {
@@ -119,8 +133,22 @@ describe("Table", () => {
 
 	describe("clone", () => {
 
-		test("QUIRK: clone depends on a global Object.clone polyfill game never installs", () => {
-			expect(() => new Table("C", [ new TableItem(1,"a") ]).clone()).toThrow(/Object\.clone is not a function/);
+		test("clone registers a copy under a derived name without clobbering the original", () => {
+			const original = new Table("CloneSrc", [ new TableItem(1,"a") ]);
+			const copy = original.clone();
+			expect(copy).not.toBe(original);
+			expect(copy.name).toBe("CloneSrc (clone)");
+			expect(Table.getByName("CloneSrc")).toBe(original);
+			expect(Table.getByName("CloneSrc (clone)")).toBe(copy);
+			expect(original.clone("Custom Name").name).toBe("Custom Name");
+		});
+
+		test("clone throws when the target name duplicates an existing table", () => {
+			const original = new Table("DupClone", [ new TableItem(1,"a") ]);
+			expect(() => original.clone("DupClone")).toThrow(/Table "DupClone" is already registered/);
+			const first = original.clone();
+			expect(first.name).toBe("DupClone (clone)");
+			expect(() => original.clone()).toThrow(/Table "DupClone \(clone\)" is already registered/);
 		});
 
 	});
@@ -280,6 +308,14 @@ describe("TableResultsItem", () => {
 		expect(result.toHtmlString(0)).toContain("H4<br/>(note)");
 	});
 
+	test("an out-of-range value yields a null item without crashing toString or toHtmlString", () => {
+		const table = new Table("RI4", [ new TableItem(2,"a") ]);
+		const result = new TableResultsItem(table, 5);
+		expect(result.item).toBeNull();
+		expect(String(result)).toBe("5: ");
+		expect(result.toHtmlString(0)).toContain("<td class='Text'>Item Missing!</td>");
+	});
+
 });
 
 describe("NextTableInfo", () => {
@@ -329,6 +365,12 @@ describe("NextTableInfo", () => {
 	test("times still rolls from the dice when no times string is given", () => {
 		seeded(2);
 		expect(new NextTableInfo("A", "1d4").items[0]!.times).toBe(2);
+	});
+
+	test("roll throws a descriptive error for an unregistered table name", () => {
+		seeded(1); // times = 1; roll() throws at the lookup before rolling any results
+		const info = new NextTableInfo("Missing Table", "1d6");
+		expect(() => info.roll()).toThrow(/Table "Missing Table" is not registered/);
 	});
 
 });

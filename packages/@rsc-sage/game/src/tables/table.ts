@@ -1,4 +1,5 @@
 import { toUniqueDefined } from "@rsc-utils/collection-utils";
+import { cloneJson } from "@rsc-utils/json-utils";
 import { rollDie } from "@rsc-utils/random-utils";
 import type { Optional, OrNull } from "@rsc-utils/type-utils";
 import type { TDice } from "../dice/dice/Dice.js";
@@ -40,6 +41,9 @@ export class Table<TI extends TableItem> implements RollableTable {
 			this.items = (tableOrName.items ?? []).map(this.createTableItem);
 			this.next = tableOrName.next ?? null;
 		}
+		if (allTables[this.name]) {
+			throw new Error(`Table "${this.name}" is already registered.`);
+		}
 		allTables[this.name] = this;
 	}
 
@@ -53,8 +57,8 @@ export class Table<TI extends TableItem> implements RollableTable {
 		return new TableResultsItem<TI>(this, value);
 	}
 
-	public clone(): Table<TI> {
-		return new Table<TI>(this.name, (<any>Object).clone(this.items), this.next);
+	public clone(newName?: string): Table<TI> {
+		return new (this.constructor as typeof Table<TI>)(newName ?? `${this.name} (clone)`, cloneJson(this.items), this.next);
 	}
 	public getItemByValue(value: number): OrNull<TI> {
 		let spread: number = 1;
@@ -83,6 +87,10 @@ export class Table<TI extends TableItem> implements RollableTable {
 	public static rollByName<T extends TableResults<TableItem>>(name: string): OrNull<T>;
 	public static rollByName<T extends TableResults<TableItem>>(name: string): OrNull<T> {
 		return allTables[name]?.roll() as T ?? null;
+	}
+
+	public static unregister(name: string): void {
+		delete allTables[name];
 	}
 }
 
@@ -216,7 +224,10 @@ export class NextTableInfo {
 		for (let index = nextItems.length - 1; index >= 0; index--) {
 			nextItem = nextItems[index]!;
 			//TODO: Nest the Times roll as a special table to show what was rolled on it
-			nextTable = allTables[nextItem.tableName]!;
+			nextTable = allTables[nextItem.tableName];
+			if (!nextTable) {
+				throw new Error(`Table "${nextItem.tableName}" is not registered.`);
+			}
 			spread = nextTable.getTotalSpread();
 			for (let loopIndex = nextItem.times; loopIndex > 0; loopIndex--) {
 				value = rollDie(spread);
@@ -309,12 +320,18 @@ export class TableResultsItem<TI extends TableItem> {
 		html += `<td class='Label'>${this.table.name}${descriptor}</td>`;
 		// TODO: why was this here? html += "<td class='Value'>(" + this.Value + ")</td>";
 
-		const item = this.item!;
-		html += "<td class='Text'>" + item.label;
-		if (item.text !== null) {
-			html += "<br/>" + item.text;
+		const item = this.item;
+		// check that the item exists
+		if (item) {
+			html += "<td class='Text'>" + item.label;
+			if (item.text) {
+				html += "<br/>" + item.text;
+			}
+			html += "</td>";
+		}else {
+			// kick out a missing result
+			html += "<td class='Text'>Item Missing!</td>";
 		}
-		html += "</td>";
 
 		html += "</tr></table></div>";
 
@@ -325,8 +342,10 @@ export class TableResultsItem<TI extends TableItem> {
 		return html;
 	}
 	public toString(): string {
-		const additionalItems = this.items.length,
-			additionalItemsText = additionalItems > 0 ? ` (+${additionalItems})` : "";
-		return `${this.value}: ${this.item!.label}${additionalItemsText}`;
+		const itemLabel = this.item?.label ?? "";
+		const additionalItems = this.items.length;
+		const hasAdditionalItems = additionalItems > 0;
+		const additionalItemsText = hasAdditionalItems ? `${itemLabel ? " " : ""}(+${additionalItems})` : "";
+		return `${this.value}: ${itemLabel}${additionalItemsText}`;
 	}
 }
