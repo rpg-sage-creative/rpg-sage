@@ -56,6 +56,53 @@ describe("BulkP20", () => {
 
 	});
 
+	describe("isInvalid", () => {
+
+		test("junk input is flagged invalid but still parses as negligible", () => {
+			expect(new BulkP20("abc").isInvalid).toBe(true);
+			expect(new BulkP20("").isInvalid).toBe(true);
+			expect(new BulkP20("abc").isNegligible).toBe(true);
+		});
+
+		test("lowercase L forms are valid", () => {
+			expect(new BulkP20("l").isInvalid).toBe(false);
+			expect(new BulkP20("l").lightBulk).toBe(1);
+			expect(new BulkP20("2l").isInvalid).toBe(false);
+			expect(new BulkP20("2l").lightBulk).toBe(2);
+		});
+
+		test("negative and non-integer numbers are flagged invalid", () => {
+			expect(new BulkP20(-3).isInvalid).toBe(true);
+			expect(new BulkP20(2.5).isInvalid).toBe(true);
+		});
+
+		test("QUIRK: the string zero is invalid while the number zero is negligible", () => {
+			expect(new BulkP20("0").isInvalid).toBe(true);
+			expect(BulkP20.isValidBulk(0)).toBe(true);
+		});
+
+		test("leading zeros are flagged invalid", () => {
+			expect(new BulkP20("05").isInvalid).toBe(true);
+			expect(new BulkP20("0L").isInvalid).toBe(true);
+		});
+
+		test("valid input is not flagged invalid", () => {
+			expect(new BulkP20("L").isInvalid).toBe(false);
+			expect(new BulkP20("3L").isInvalid).toBe(false);
+			expect(new BulkP20("2 L").isInvalid).toBe(false);
+			expect(new BulkP20(5).isInvalid).toBe(false);
+			expect(new BulkP20(0.1).isInvalid).toBe(false);
+			expect(new BulkP20("-").isInvalid).toBe(false);
+			expect(new BulkP20(0).isInvalid).toBe(false);
+		});
+
+		test("undefined and no-arg are valid (negligible), not invalid", () => {
+			expect(new BulkP20(undefined).isInvalid).toBe(false);
+			expect(new BulkP20().isInvalid).toBe(false);
+		});
+
+	});
+
 	describe("add", () => {
 
 		test("adds multiple bulks' whole and light totals", () => {
@@ -119,8 +166,9 @@ describe("BulkP20", () => {
 			expect(BulkP20.isBulk("5")).toBe(false);
 		});
 
-		test("isLight accepts the L string and 0.1", () => {
+		test("isLight accepts the L string, lowercase l and 0.1", () => {
 			expect(BulkP20.isLight("L")).toBe(true);
+			expect(BulkP20.isLight("l")).toBe(true);
 			expect(BulkP20.isLight(0.1)).toBe(true);
 		});
 
@@ -136,18 +184,22 @@ describe("BulkP20", () => {
 			expect(BulkP20.isValidBulk("-")).toBe(true);
 		});
 
-		test("isValidBulk rejects junk", () => {
+		test("isValidBulk rejects junk, negatives and fractions", () => {
 			expect(BulkP20.isValidBulk("x")).toBe(false);
+			expect(BulkP20.isValidBulk(-3)).toBe(false);
+			expect(BulkP20.isValidBulk(2.5)).toBe(false);
 		});
 
 		test("toLightBulk extracts the count before an L", () => {
 			expect(BulkP20.toLightBulk("3L")).toBe(3);
+			expect(BulkP20.toLightBulk("3l")).toBe(3); // lowercase tolerated
 			expect(BulkP20.toLightBulk("L")).toBe(1); // isLight short-circuit
 			expect(BulkP20.toLightBulk("5")).toBe(0); // no L -> no match
 		});
 
-		test("toWholeBulk coerces a number and zeroes negligible/light", () => {
+		test("toWholeBulk coerces numbers, clamps negatives and zeroes negligible/light", () => {
 			expect(BulkP20.toWholeBulk(5)).toBe(5);
+			expect(BulkP20.toWholeBulk(-3)).toBe(0); // Math.max clamp
 			expect(BulkP20.toWholeBulk("L")).toBe(0);
 			expect(BulkP20.toWholeBulk("-")).toBe(0);
 		});
