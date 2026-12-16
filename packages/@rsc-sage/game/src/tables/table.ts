@@ -1,7 +1,7 @@
 import { toUniqueDefined } from "@rsc-utils/collection-utils";
 import { cloneJson } from "@rsc-utils/json-utils";
 import { rollDie } from "@rsc-utils/random-utils";
-import type { Optional, OrNull } from "@rsc-utils/type-utils";
+import type { Optional, OrUndefined } from "@rsc-utils/type-utils";
 import type { TDice } from "../dice/dice/Dice.js";
 import { DiceGroup } from "../dice/dice/DiceGroup.js";
 
@@ -14,7 +14,7 @@ export type RollableTable = {
 	/** a unique identifier, such as: "Table 1-1" */
 	name: string;
 	/** the unique identifier of the table to roll next */
-	next: OrNull<string>;
+	next?: string;
 }
 
 /**
@@ -26,7 +26,7 @@ export type RollableTable = {
 export class Table<TI extends TableItem> implements RollableTable {
 	public items: TI[];
 	public name: string;
-	public next: OrNull<string>;
+	public next?: string;
 
 	public constructor(table: RollableTable);
 	public constructor(name: string, items: TI[]);
@@ -35,11 +35,11 @@ export class Table<TI extends TableItem> implements RollableTable {
 		if (typeof(tableOrName) === "string") {
 			this.name = tableOrName;
 			this.items = items ?? [];
-			this.next = next ?? null;
+			this.next = next ?? undefined;
 		}else {
 			this.name = tableOrName.name;
-			this.items = (tableOrName.items ?? []).map(this.createTableItem);
-			this.next = tableOrName.next ?? null;
+			this.items = tableOrName.items?.map(this.createTableItem) ?? [];
+			this.next = tableOrName.next;
 		}
 		if (allTables[this.name]) {
 			throw new Error(`Table "${this.name}" is already registered.`);
@@ -60,12 +60,15 @@ export class Table<TI extends TableItem> implements RollableTable {
 	public clone(newName?: string): Table<TI> {
 		return new (this.constructor as typeof Table<TI>)(newName ?? `${this.name} (clone)`, cloneJson(this.items), this.next);
 	}
-	public getItemByValue(value: number): OrNull<TI> {
+	public getItemByValue(value: number): OrUndefined<TI> {
+		if (value < 1) {
+			return undefined;
+		}
 		let spread: number = 1;
 		return this.items.find(item => {
 				spread += item.spread;
 			return value < spread;
-		}) ?? null;
+		});
 	}
 	public getTotalSpread(): number {
 		return this.items.map(item => item.spread).reduce((sum, value) => sum + value);
@@ -77,16 +80,16 @@ export class Table<TI extends TableItem> implements RollableTable {
 		return `[object rpg.Table(${this.name})]`;
 	}
 
-	public static getByName(name: string): OrNull<Table<TableItem>>;
-	public static getByName<T extends Table<TableItem>>(name: string): OrNull<T>;
-	public static getByName<T extends Table<TableItem>>(name: string): OrNull<T> {
-		return allTables[name] as T ?? null;
+	public static getByName(name: string): OrUndefined<Table<TableItem>>;
+	public static getByName<T extends Table<TableItem>>(name: string): OrUndefined<T>;
+	public static getByName<T extends Table<TableItem>>(name: string): OrUndefined<T> {
+		return allTables[name] as T;
 	}
 
-	public static rollByName(name: string): OrNull<TableResults<TableItem>>;
-	public static rollByName<T extends TableResults<TableItem>>(name: string): OrNull<T>;
-	public static rollByName<T extends TableResults<TableItem>>(name: string): OrNull<T> {
-		return allTables[name]?.roll() as T ?? null;
+	public static rollByName(name: string): OrUndefined<TableResults<TableItem>>;
+	public static rollByName<T extends TableResults<TableItem>>(name: string): OrUndefined<T>;
+	public static rollByName<T extends TableResults<TableItem>>(name: string): OrUndefined<T> {
+		return allTables[name]?.roll() as T;
 	}
 
 	public static unregister(name: string): void {
@@ -98,15 +101,15 @@ export class Table<TI extends TableItem> implements RollableTable {
 export type RollableTableItem = {
 	/** highest number you can roll and get this result, paired with `low`, cannot be set if `spread` is set */
 	high: number;
-	label: OrNull<string>;
+	label?: string;
 	/** lowest number you can roll and get this result, paired with `high`, cannot be set if `spread` is set */
 	low: number;
-	next: OrNull<string>;
-	nextDice: OrNull<string>;
-	nextTimes: OrNull<string>;
+	next?: string;
+	nextDice?: string;
+	nextTimes?: string;
 	/** represents the portion of total possible roll values that can get this result; "1-2" is a spread of 2; "2-4" is a spread of 3 */
 	spread: number;
-	text: OrNull<string>;
+	text?: string;
 	/** is this a unique result, only allowed once */
 	unique: boolean;
 }
@@ -117,13 +120,13 @@ export type RollableTableItem = {
  */
 export class TableItem implements RollableTableItem {
 	public high: number = 0;
-	public label: OrNull<string> = null;
+	public label?: string;
 	public low: number = 0;
-	public next: OrNull<string> = null;
-	public nextDice: OrNull<string> = null;
-	public nextTimes: OrNull<string> = null;
+	public next?: string;
+	public nextDice?: string;
+	public nextTimes?: string;
 	public spread: number = 0;
-	public text: OrNull<string> = null;
+	public text?: string;
 	public unique: boolean = false;
 
 	public constructor();
@@ -133,8 +136,8 @@ export class TableItem implements RollableTableItem {
 	public constructor(tableItemOrSpread?: any, label?: Optional<string>, text?: Optional<string>) {
 		if (typeof(tableItemOrSpread) === "number") {
 			this.spread = tableItemOrSpread;
-			this.label = label ?? null;
-			this.text = text ?? null;
+			this.label = label ?? undefined;
+			this.text = text ?? undefined;
 		}else {
 			Object.keys(tableItemOrSpread).forEach(key => (this as any)[key] = tableItemOrSpread[key]);
 			if (this.spread === 0) {
@@ -159,7 +162,7 @@ export type NextTableInfoItem = {
 	tableName: string;
 	dice: TDice;
 	times: number;
-	descriptor: OrNull<string>;
+	descriptor?: string;
 }
 
 function subtractSecondValue(table: NextTableInfo, neg: boolean): void {
@@ -196,7 +199,7 @@ export class NextTableInfo {
 
 			parts = target.split("(") as [string, string | undefined];
 			target = parts[0].trim();
-			desc = parts.length > 1 ? parts[1]!.split(")")[0]!.trim() : null;
+			desc = parts.length > 1 ? parts[1]!.split(")")[0]!.trim() : undefined;
 
 			const parsedDice = DiceGroup.parse(dice)?.children[0]!;
 			this.items[index] = {
@@ -266,17 +269,17 @@ export class TableResults<TI extends TableItem> {
 
 /** A single result item from rolling on a rollable RPG table. */
 export class TableResultsItem<TI extends TableItem> {
-	public descriptor: OrNull<string> = null;
-	public item: OrNull<TI>;
+	public descriptor?: string;
+	public item?: TI;
 	public items: TableResultsItem<TI>[] = [];
 
 	public constructor(public table: Table<TI>, public value: number) {
 		const item = this.item = table.getItemByValue(this.value),
-			nextString = item?.next ?? null;
+			nextString = item?.next;
 
 		let nextInfo: NextTableInfo;
-		if (nextString !== null) {
-			nextInfo = new NextTableInfo(nextString, item?.nextDice ?? null, item?.nextTimes ?? null);
+		if (nextString !== undefined) {
+			nextInfo = new NextTableInfo(nextString, item?.nextDice, item?.nextTimes);
 			let hasDuplicates: boolean = false,
 				allLabels: string[],
 				itemCount: number,
@@ -294,7 +297,7 @@ export class TableResultsItem<TI extends TableItem> {
 		}
 
 		const next = table.next;
-		if (next !== null) {
+		if (next?.trim()) {
 			nextInfo = new NextTableInfo(next);
 			const nextItems = nextInfo.roll<TableResultsItem<TI>>();
 			this.items = this.items.concat((nextItems));
@@ -302,7 +305,7 @@ export class TableResultsItem<TI extends TableItem> {
 	}
 
 	public getUniqueLabels(): string[] {
-		let labels: OrNull<string>[] = [this.item?.label ?? null];
+		let labels: OrUndefined<string>[] = [this.item?.label];
 		const items = this.items ?? [];
 		for (let itemIndex = items.length - 1; itemIndex >= 0; itemIndex--) {
 			labels = labels.concat(items[itemIndex]!.getUniqueLabels());

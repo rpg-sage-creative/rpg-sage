@@ -26,11 +26,11 @@ describe("Table", () => {
 
 	describe("construction", () => {
 
-		test("name and items, next defaults to null", () => {
+		test("name and items, next defaults to undefined", () => {
 			const table = new Table("Colors", [ new TableItem(1,"red") ]);
 			expect(table.name).toBe("Colors");
 			expect(table.items).toHaveLength(1);
-			expect(table.next).toBeNull();
+			expect(table.next).toBeUndefined();
 		});
 
 		test("name, items and an explicit next", () => {
@@ -42,14 +42,14 @@ describe("Table", () => {
 		});
 
 		test("an ITable object maps raw items through createTableItem", () => {
-			const table = new Table({ name:"FromITable", next:null, items:[ { spread:2, label:"q" } as any ] });
+			const table = new Table({ name:"FromITable", next:undefined, items:[ { spread:2, label:"q" } as any ] });
 			expect(table.name).toBe("FromITable");
 			expect(table.items[0]).toBeInstanceOf(TableItem);
 			expect(table.items[0].label).toBe("q");
 		});
 
-		test("an ITable object with no next yields null", () => {
-			expect(new Table({ name:"N", items:[] } as any).next).toBeNull();
+		test("an ITable object with no next yields undefined", () => {
+			expect(new Table({ name:"N", items:[] } as any).next).toBeUndefined();
 		});
 
 		test("toString identifies the table by name", () => {
@@ -65,8 +65,8 @@ describe("Table", () => {
 			expect(Table.getByName("Registered")).toBe(table);
 		});
 
-		test("getByName returns null for an unknown name", () => {
-			expect(Table.getByName("NeverRegistered")).toBeNull();
+		test("getByName returns undefined for an unknown name", () => {
+			expect(Table.getByName("NeverRegistered")).toBeUndefined();
 		});
 
 		test("rollByName rolls a registered table", () => {
@@ -75,8 +75,8 @@ describe("Table", () => {
 			expect(String(Table.rollByName("Rollable"))).toBe("[object TableResults(1)]");
 		});
 
-		test("rollByName returns null for an unknown name", () => {
-			expect(Table.rollByName("NoSuchTable")).toBeNull();
+		test("rollByName returns undefined for an unknown name", () => {
+			expect(Table.rollByName("NoSuchTable")).toBeUndefined();
 		});
 
 		test("re-registering the same name throws instead of silently overwriting", () => {
@@ -86,11 +86,11 @@ describe("Table", () => {
 
 		test("unregister removes a table so the name can be reused", () => {
 			new Table("TempName", []);
-			expect(Table.getByName("TempName")).not.toBeNull();
+			expect(Table.getByName("TempName")).not.toBeUndefined();
 			Table.unregister("TempName");
-			expect(Table.getByName("TempName")).toBeNull();
+			expect(Table.getByName("TempName")).toBeUndefined();
 			new Table("TempName", []);
-			expect(Table.getByName("TempName")).not.toBeNull();
+			expect(Table.getByName("TempName")).not.toBeUndefined();
 		});
 
 	});
@@ -105,12 +105,13 @@ describe("Table", () => {
 			expect(table.getItemByValue(3)?.label).toBe("b"); // 3 < spread 4
 		});
 
-		test("QUIRK: value 0 resolves to the first item", () => {
-			expect(table.getItemByValue(0)?.label).toBe("a"); // 0 < spread 2
+		test("values below 1 resolve to undefined instead of the first item", () => {
+			expect(table.getItemByValue(0)).toBeUndefined();
+			expect(table.getItemByValue(-1)).toBeUndefined();
 		});
 
-		test("returns null past the total spread", () => {
-			expect(table.getItemByValue(4)).toBeNull();
+		test("returns undefined past the total spread", () => {
+			expect(table.getItemByValue(4)).toBeUndefined();
 		});
 
 	});
@@ -188,17 +189,25 @@ describe("Table", () => {
 			expect(table.roll(-1).items).toEqual([]);
 		});
 
+		test("a total spread past the die cap yields undefined items instead of silently repeating the first item", () => {
+			const table = new Table("R6", [ new TableItem(600,"x"), new TableItem(900,"y") ]);
+			// rollDie returns 0 for sides > 1000, and value 0 no longer resolves to the first item
+			const results = table.roll(2);
+			expect(results.items.map(item => item.value)).toEqual([ 0, 0 ]);
+			expect(results.items.map(item => item.item)).toEqual([ undefined, undefined ]);
+		});
+
 	});
 
 });
 
 describe("TableItem", () => {
 
-	test("spread and label constructor, text defaults to null", () => {
+	test("spread and label constructor, text defaults to undefined", () => {
 		const item = new TableItem(3,"lbl");
 		expect(item.spread).toBe(3);
 		expect(item.label).toBe("lbl");
-		expect(item.text).toBeNull();
+		expect(item.text).toBeUndefined();
 	});
 
 	test("spread, label and text constructor", () => {
@@ -216,7 +225,7 @@ describe("TableItem", () => {
 		const item = new TableItem({} as any);
 		expect(item.spread).toBe(1); // spread stays 0 after the copy, so it becomes 1 + high - low
 		expect(item.unique).toBe(false);
-		expect(item.next).toBeNull();
+		expect(item.next).toBeUndefined();
 	});
 
 	test("an object constructor copies keys and derives spread from low/high when zero", () => {
@@ -237,11 +246,11 @@ describe("TableItem", () => {
 
 	test("toString shows spread, a range when high is set, and the label", () => {
 		expect(String(new TableItem(2,"lbl","txt"))).toBe("2  lbl");
-		expect(String(new TableItem({ high:5, low:3 } as any))).toBe("3 (3-5) null");
+		expect(String(new TableItem({ high:5, low:3 } as any))).toBe("3 (3-5) undefined");
 	});
 
 	test("toString omits the range when high is zero", () => {
-		expect(String(new TableItem(4, undefined))).toBe("4  null");
+		expect(String(new TableItem(4, undefined))).toBe("4  undefined");
 	});
 
 });
@@ -291,7 +300,7 @@ describe("TableResultsItem", () => {
 		expect(html).toContain("<td class='Text'>a<br/>txt</td>");
 	});
 
-	test("toHtmlString omits the text cell when text is null", () => {
+	test("toHtmlString omits the text cell when text is undefined", () => {
 		const table = new Table("H2", [ new TableItem(1,"a") ]);
 		expect(new TableResultsItem(table, 1).toHtmlString(0)).not.toContain("<br/>");
 	});
@@ -308,10 +317,10 @@ describe("TableResultsItem", () => {
 		expect(result.toHtmlString(0)).toContain("H4<br/>(note)");
 	});
 
-	test("an out-of-range value yields a null item without crashing toString or toHtmlString", () => {
+	test("an out-of-range value yields an undefined item without crashing toString or toHtmlString", () => {
 		const table = new Table("RI4", [ new TableItem(2,"a") ]);
 		const result = new TableResultsItem(table, 5);
-		expect(result.item).toBeNull();
+		expect(result.item).toBeUndefined();
 		expect(String(result)).toBe("5: ");
 		expect(result.toHtmlString(0)).toContain("<td class='Text'>Item Missing!</td>");
 	});
