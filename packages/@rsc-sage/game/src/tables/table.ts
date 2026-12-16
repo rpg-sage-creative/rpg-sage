@@ -71,7 +71,7 @@ export class Table<TI extends TableItem> implements RollableTable {
 		});
 	}
 	public getTotalSpread(): number {
-		return this.items.map(item => item.spread).reduce((sum, value) => sum + value);
+		return this.items.reduce((sum, item) => sum + item.spread, 0);
 	}
 	public roll(count = 1): TableResults<TI> {
 		return this.createTableResults(count);

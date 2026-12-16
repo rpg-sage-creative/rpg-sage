@@ -126,8 +126,8 @@ describe("Table", () => {
 			expect(new Table("One", [ new TableItem(5,"x") ]).getTotalSpread()).toBe(5);
 		});
 
-		test("QUIRK: an empty table throws from reduce with no initial value", () => {
-			expect(() => new Table("E", []).getTotalSpread()).toThrow(/Reduce of empty array/);
+		test("an empty table has total spread 0", () => {
+			expect(new Table("E", []).getTotalSpread()).toBe(0);
 		});
 
 	});
@@ -195,6 +195,14 @@ describe("Table", () => {
 			const results = table.roll(2);
 			expect(results.items.map(item => item.value)).toEqual([ 0, 0 ]);
 			expect(results.items.map(item => item.item)).toEqual([ undefined, undefined ]);
+		});
+
+		test("an empty table yields undefined-item results instead of throwing", () => {
+			const table = new Table("R7", []);
+			// total spread 0 -> rollDie(0) returns 0 -> value below 1 resolves to no item
+			const results = table.roll();
+			expect(results.items.map(item => item.value)).toEqual([ 0 ]);
+			expect(results.items.map(item => item.item)).toEqual([ undefined ]);
 		});
 
 	});
