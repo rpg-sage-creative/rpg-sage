@@ -52,8 +52,8 @@ async function getCharMacros(sageCommand: SageCommand, character: PathbuilderCha
 	const macros = await Macros.parse(sageCommand, macroOwner);
 	if (macros) {
 		return (macros.getCharSheetMacros() as DiceMacroBase[])
-			.filter(macro => macro.dice)
-			.map((macro, index) => ({ id:`chr-${index}`, prefix:"Macro Roll", ...macro }));
+			.filter(macro => macro.dice && !macro.dialog)
+			.map((macro, index) => ({ ...macro, id:`chr-${index}`, prefix:"Macro Roll" }));
 	}
 	return [];
 }
@@ -62,8 +62,8 @@ function getUserMacros(character: PathbuilderCharacter, macroUser: Optional<User
 	if (macroUser) {
 		const matcher = new StringMatcher(character.name);
 		return (macroUser.macros as DiceMacroBase[])
-			.filter(macro => matcher.matches(macro.category) && macro.dice)
-			.map((macro, index) => ({ id:`usr-${index}`, prefix:"Macro Roll", ...macro }));
+			.filter(macro => matcher.matches(macro.category) && macro.dice && !macro.dialog)
+			.map((macro, index) => ({ ...macro, id:`usr-${index}`, prefix:"Macro Roll" }));
 	}
 	return [];
 }

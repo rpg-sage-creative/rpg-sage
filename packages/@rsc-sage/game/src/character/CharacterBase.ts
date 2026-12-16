@@ -146,8 +146,8 @@ export abstract class CharacterBase<
 		if (type === "user" && macroUser) {
 			const matcher = new StringMatcher(this.name);
 			return (macroUser.macros as DiceMacroBase[])
-				.filter(macro => matcher.matches(macro.category) && macro.dice)
-				.map((macro, index) => ({ id:`usr-${index}`, prefix:"Macro Roll", ...macro }));
+				.filter(macro => matcher.matches(macro.category) && macro.dice && !macro.dialog)
+				.map((macro, index) => ({ ...macro, id:`usr-${index}`, prefix:"Macro Roll" }));
 		}
 		return [];
 	}

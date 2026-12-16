@@ -208,6 +208,23 @@ describe("CharacterBase", () => {
 			expect(unmatched.getSheetValue("macroUserId")).toBeNull();
 		});
 
+		test("a macro carrying both dialog and dice is excluded so the DiceMacroBase cast stays sound", () => {
+			const both = { id:"u1", macros:[
+				{ category:"Bob", dice:"1d4", dialog:"a dialog" },
+				{ category:"Bob", dice:"1d6" },
+			] as any };
+			expect(char({ name:"Bob" }).getSheetMacros("user", both)).toHaveLength(1);
+		});
+
+		test("generated usr id and Macro Roll prefix win over keys smuggled into the macro", () => {
+			const smuggle = { id:"u1", macros:[
+				{ category:"Bob", dice:"1d4", id:"INJECTED", prefix:"HACKED" } as any,
+			] };
+			const [ macro ] = char({ name:"Bob" }).getSheetMacros("user", smuggle) as any[];
+			expect(macro.id).toBe("usr-0");
+			expect(macro.prefix).toBe("Macro Roll");
+		});
+
 	});
 
 	describe("abstract surface", () => {
