@@ -223,10 +223,11 @@ describe("TableItem", () => {
 		expect([ item.spread, item.label, item.text ]).toEqual([ 2, "lbl", "txt" ]);
 	});
 
-	test("QUIRK: the declared no-arg constructor throws at runtime", () => {
-		// overload signature advertises `constructor()` but the impl only branches on number,
-		// so undefined falls into the object path and Object.keys(undefined) throws
-		expect(() => new TableItem()).toThrow(/Cannot convert undefined or null to object/);
+	test("the no-arg constructor yields a default item with derived spread 1", () => {
+		const item = new TableItem();
+		expect(item.spread).toBe(1); // same derivation as the empty-object form: 1 + high - low
+		expect(item.label).toBeUndefined();
+		expect(item.unique).toBe(false);
 	});
 
 	test("an empty object constructor derives spread 1 from the zeroed high/low", () => {
@@ -246,6 +247,15 @@ describe("TableItem", () => {
 		expect(new TableItem({ high:5, low:3, spread:9 } as any).spread).toBe(9);
 	});
 
+	test("min/max normalizes inverted and partial ranges before deriving spread", () => {
+		const inverted = new TableItem({ high:3, low:5 } as any);
+		expect([ inverted.low, inverted.high ]).toEqual([ 3, 5 ]);
+		expect(inverted.spread).toBe(3); // 1 + 5 - 3
+		const partial = new TableItem({ high:0, low:3 } as any);
+		expect([ partial.low, partial.high ]).toEqual([ 0, 3 ]);
+		expect(partial.spread).toBe(4); // 1 + 3 - 0
+	});
+
 	test("clone copies spread, label and text only", () => {
 		const clone = new TableItem(3,"lbl","txt").clone();
 		expect([ clone.spread, clone.label, clone.text ]).toEqual([ 3, "lbl", "txt" ]);
@@ -258,7 +268,7 @@ describe("TableItem", () => {
 	});
 
 	test("toString omits the range when high is zero", () => {
-		expect(String(new TableItem(4, undefined))).toBe("4  undefined");
+		expect(String(new TableItem(4))).toBe("4  undefined");
 	});
 
 });

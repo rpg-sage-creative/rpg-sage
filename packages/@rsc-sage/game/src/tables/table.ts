@@ -131,18 +131,37 @@ export class TableItem implements RollableTableItem {
 
 	public constructor();
 	public constructor(tableItem: RollableTableItem);
-	public constructor(spread: number, label: Optional<string>);
-	public constructor(spread: number, label: Optional<string>, text: Optional<string>);
-	public constructor(tableItemOrSpread?: any, label?: Optional<string>, text?: Optional<string>) {
+	public constructor(spread: number, label?: string, text?: string);
+	public constructor(tableItemOrSpread?: number | RollableTableItem, label?: string, text?: string) {
 		if (typeof(tableItemOrSpread) === "number") {
 			this.spread = tableItemOrSpread;
 			this.label = label ?? undefined;
 			this.text = text ?? undefined;
-		}else {
-			Object.keys(tableItemOrSpread).forEach(key => (this as any)[key] = tableItemOrSpread[key]);
-			if (this.spread === 0) {
-				this.spread = 1 + this.high - this.low;
+		}else if (tableItemOrSpread) {
+			this.label = tableItemOrSpread.label;
+			this.next = tableItemOrSpread.next;
+			this.nextDice = tableItemOrSpread.nextDice;
+			this.nextTimes = tableItemOrSpread.nextTimes;
+			this.text = tableItemOrSpread.text;
+			this.high = tableItemOrSpread.high ?? 0;
+			this.low = tableItemOrSpread.low ?? 0;
+			this.spread = tableItemOrSpread.spread ?? 0;
+			this.unique = tableItemOrSpread.unique ?? false;
+			if (!Number.isSafeInteger(this.high) || this.high < 1) {
+				this.high = 0;
 			}
+			if (!Number.isSafeInteger(this.low) || this.low < 1) {
+				this.low = 0;
+			}
+			const high = Math.max(this.high, this.low);
+			this.low = Math.min(this.high, this.low);
+			this.high = high;
+		}
+		if (!Number.isSafeInteger(this.spread) || this.spread < 1) {
+			this.spread = 0;
+		}
+		if (this.spread === 0) {
+			this.spread = 1 + this.high - this.low;
 		}
 	}
 
