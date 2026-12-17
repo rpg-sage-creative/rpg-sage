@@ -118,7 +118,7 @@ export function parseDialogContent(content: string): DialogContent | undefined {
 			}
 		}
 
-		// we are done with parsing dailog args
+		// we are done with parsing dialog args
 		if (breakWhile) {
 			break;
 		}
