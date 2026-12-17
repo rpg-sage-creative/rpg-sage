@@ -1,7 +1,7 @@
 import { toUniqueDefined } from "@rsc-utils/collection-utils";
 import { cloneJson } from "@rsc-utils/json-utils";
 import { rollDie } from "@rsc-utils/random-utils";
-import type { Optional, OrUndefined } from "@rsc-utils/type-utils";
+import { isNullOrUndefined, type Optional, type OrUndefined } from "@rsc-utils/type-utils";
 import type { TDice } from "../dice/dice/Dice.js";
 import { DiceGroup } from "../dice/dice/DiceGroup.js";
 
@@ -169,9 +169,9 @@ export class TableItem implements RollableTableItem {
 		return new TableItem(this.spread, this.label, this.text);
 	}
 	public toString(): string {
-		const spread = this.spread,
-			numbers = this.high > 0 ? `(${this.low}-${this.high})` : ``,
-			label = this.label;
+		const spread = this.spread;
+		const numbers = this.high > 0 ? `(${this.low}-${this.high})` : ``;
+		const label = this.label;
 		return `${spread} ${numbers} ${label}`;
 	}
 }
@@ -188,7 +188,7 @@ function subtractSecondValue(table: NextTableInfo, neg: boolean): void {
 	// Some Items say: 1d4 items, 1d3-1 of which are blah. so you subtract the values and roll on two tables
 	const second = table.items[1]!;
 	if ((table.items.length === 2) && neg) {
-		table.items[0]!.times -= second.times;
+		table.items[0]!.times = Math.max(0, table.items[0]!.times - second.times);
 	}
 }
 
@@ -199,15 +199,18 @@ export class NextTableInfo {
 	public constructor(targets: string, dice: Optional<string>);
 	public constructor(targets: string, dice: Optional<string>, times: Optional<string>);
 	public constructor(targetString: string, diceString?: Optional<string>, timesString?: Optional<string>) {
-		const targetsArray = targetString.split("|") as [string],
-			diceArray = (diceString ?? "").split("|") as [string],
-			timesArray = (timesString ?? "").split("|");
+		const targetsArray = targetString.split("|");
+		const diceArray = diceString?.split("|") ?? [];
+		const timesArray = timesString?.split("|") ?? [];
 
 		let neg = false;
-		let target: string, dice: string, times: string;
-		let parts: [string, string | undefined], desc: Optional<string>;
+		let target: string;
+		let dice: string;
+		let times: string;
+		let parts: [string, string | undefined];
+		let desc: Optional<string>;
 		const count: number = Math.max(targetsArray.length, diceArray.length, timesArray.length);
-		for (let index = count - 1; index >= 0; index--) {
+		for (let index = 0; index < count; index++) {
 			target = targetsArray[index] || targetsArray[0];
 			dice = diceArray[index] || diceArray[0];
 			times = timesArray[index] || timesArray[0] || "1";
@@ -234,28 +237,19 @@ export class NextTableInfo {
 	}
 
 	public roll<TRI extends TableResultsItem<TableItem>>(): TRI[] {
-		const nextItems = this.items,
-			items: TRI[] = [];
-		let nextItem: NextTableInfoItem,
-			nextTable: Table<TableItem>,
-			nextResults: TRI,
-			itemIndex = 0,
-			spread: number,
-			value: number;
-
-		for (let index = nextItems.length - 1; index >= 0; index--) {
-			nextItem = nextItems[index]!;
+		const items: TRI[] = [];
+		for (const nextItem of this.items) {
 			//TODO: Nest the Times roll as a special table to show what was rolled on it
-			nextTable = allTables[nextItem.tableName];
+			const nextTable = allTables[nextItem.tableName];
 			if (!nextTable) {
 				throw new Error(`Table "${nextItem.tableName}" is not registered.`);
 			}
-			spread = nextTable.getTotalSpread();
-			for (let loopIndex = nextItem.times; loopIndex > 0; loopIndex--) {
-				value = rollDie(spread);
-				nextResults = <TRI>nextTable.createTableResultsItem(value);
+			const spread = nextTable.getTotalSpread();
+			for (let loopIndex = 0; loopIndex < nextItem.times; loopIndex++) {
+				const value = rollDie(spread);
+				const nextResults = <TRI>nextTable.createTableResultsItem(value);
 				nextResults.descriptor = nextItem.descriptor;
-				items[itemIndex++] = nextResults;
+				items.push(nextResults);
 			}
 		}
 		return items;
@@ -273,13 +267,8 @@ export class TableResults<TI extends TableItem> {
 		this.rolls = rolls;
 		this.table = table;
 
-		const totalSpread: number = table.getTotalSpread(),
-			items = this.items;
-		let value: number;
-		for (let counter = rolls; counter > 0; counter--) {
-			value = rollDie(totalSpread);
-			items[counter - 1] = table.createTableResultsItem(value);
-		}
+		const totalSpread: number = table.getTotalSpread();
+		this.items = Array.from({ length: rolls }, () => table.createTableResultsItem(rollDie(totalSpread)));
 	}
 	public toString(): string {
 		return `[object TableResults(${this.items.length})]`;
@@ -293,19 +282,20 @@ export class TableResultsItem<TI extends TableItem> {
 	public items: TableResultsItem<TI>[] = [];
 
 	public constructor(public table: Table<TI>, public value: number) {
-		const item = this.item = table.getItemByValue(this.value),
-			nextString = item?.next;
+		const item = this.item = table.getItemByValue(this.value);
+		const nextString = item?.next;
 
 		let nextInfo: NextTableInfo;
 		if (nextString !== undefined) {
 			nextInfo = new NextTableInfo(nextString, item?.nextDice, item?.nextTimes);
-			let hasDuplicates: boolean = false,
-				allLabels: string[],
-				itemCount: number,
-				tries = 0;
+			let hasDuplicates: boolean = false;
+			let allLabels: string[];
+			let itemCount: number;
+			let tries = 0;
 			do {
 				this.items = nextInfo.roll<TableResultsItem<TI>>();
-				itemCount = 1 + this.items.length;
+				const labels = this.getAllLabels();
+				itemCount = labels.filter(label => !isNullOrUndefined(label)).length;
 				allLabels = this.getUniqueLabels();
 				hasDuplicates = itemCount !== allLabels.length;
 				tries++;
@@ -323,19 +313,23 @@ export class TableResultsItem<TI extends TableItem> {
 		}
 	}
 
-	public getUniqueLabels(): string[] {
-		let labels: OrUndefined<string>[] = [this.item?.label];
+	private getAllLabels(): OrUndefined<string>[] {
+		let labels = [this.item?.label];
 		const items = this.items ?? [];
-		for (let itemIndex = items.length - 1; itemIndex >= 0; itemIndex--) {
-			labels = labels.concat(items[itemIndex]!.getUniqueLabels());
+		for (const child of items) {
+			labels = labels.concat(child.getAllLabels());
 		}
-		return labels.filter(toUniqueDefined);
+		return labels;
+	}
+
+	public getUniqueLabels(): string[] {
+		return this.getAllLabels().filter(toUniqueDefined);
 	}
 	public toHtmlString(tabLevel: number): string {
 		let html = "<div class='Result'><table><tr>";
 
-		for (let tabIndex = tabLevel - 1; tabIndex >= 0; tabIndex--) {
-			html += `<td class='Tab'>${tabIndex > 0 ? "" : "&#8627;"}</td>`;
+		for (let tabIndex = 0; tabIndex < tabLevel; tabIndex++) {
+			html += `<td class='Tab'>${tabIndex === tabLevel - 1 ? "&#8627;" : ""}</td>`;
 		}
 
 		const descriptor = this.descriptor ? `<br/>(${this.descriptor})` : ``;

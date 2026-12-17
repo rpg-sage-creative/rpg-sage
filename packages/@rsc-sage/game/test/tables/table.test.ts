@@ -164,10 +164,10 @@ describe("Table", () => {
 			expect(results.items.map(item => item.item?.label)).toEqual([ "b" ]);
 		});
 
-		test("rolls the requested count, filling results in reverse of the roll order", () => {
+		test("rolls the requested count, filling results in roll order", () => {
 			const table = new Table("R2", [ new TableItem(1,"a"), new TableItem(2,"b") ]);
-			seeded(3, 1); // the constructor writes items[counter] downward, so the first roll lands last
-			expect(table.roll(2).items.map(item => item.item?.label)).toEqual([ "a", "b" ]);
+			seeded(3, 1);
+			expect(table.roll(2).items.map(item => item.item?.label)).toEqual([ "b", "a" ]);
 		});
 
 		test("results toString reports the item count", () => {
@@ -311,6 +311,24 @@ describe("TableResultsItem", () => {
 		expect(result.getUniqueLabels()).toEqual([ "m", "s" ]);
 	});
 
+	test("a next-table result with no label does not burn the dedup retries", () => {
+		new Table("SubNullLabel", [ new TableItem(1) ]);
+		const main = new Table("MainNullLabel", [ new TableItem({ spread:1, label:"m", next:"SubNullLabel", nextDice:"1d4" } as any) ]);
+		seeded(2, ...Array.from({ length: 25 }, () => 1)); // times = 2; sub-rolls all hit the unlabeled item
+		const result = new TableResultsItem(main, 1);
+		expect(result.items).toHaveLength(2);
+		expect(rollQueue.length).toBe(23); // one pass: 1 times roll + 2 sub-rolls; the old count burned all 10 retries
+	});
+
+	test("duplicate next-table labels trigger a re-roll until unique", () => {
+		new Table("SubDup", [ new TableItem(1,"x"), new TableItem(1,"y") ]);
+		const main = new Table("MainDup", [ new TableItem({ spread:1, label:"m", next:"SubDup", nextDice:"1d4" } as any) ]);
+		seeded(2, 1, 1, 1, 2); // times = 2; first pass rolls x,x (duplicate), second pass rolls x,y
+		const result = new TableResultsItem(main, 1);
+		expect(result.items.map(item => item.item?.label)).toEqual([ "x", "y" ]);
+		expect(rollQueue.length).toBe(0); // exactly two passes: 1 times roll + 2 + 2 sub-rolls
+	});
+
 	test("toHtmlString renders label and text cells", () => {
 		const table = new Table("H", [ new TableItem(1,"a","txt") ]);
 		const html = new TableResultsItem(table, 1).toHtmlString(0);
@@ -376,12 +394,12 @@ describe("NextTableInfo", () => {
 		expect(info.items.map(item => item.times)).toEqual([ 0, 1 ]);
 	});
 
-	test("negative times after subtraction rolls nothing from that table (regression: infinite loop)", () => {
+	test("subtraction below zero clamps times to 0 and rolls nothing from that table (regression: infinite loop)", () => {
 		new Table("NegA", [ new TableItem(1,"a") ]);
 		new Table("NegB", [ new TableItem(1,"b") ]);
-		seeded(3, 1, 1, 1, 1); // items[1] rolls 3 first, items[0] rolls 1 -> times -2; then three NegB rolls
+		seeded(1, 3, 1, 1, 1); // items[0] rolls 1, items[1] rolls 3 -> times clamped to 0 after subtraction; then three NegB rolls
 		const info = new NextTableInfo("NegA|NegB", "1d4|1d4", "-2");
-		expect(info.items.map(item => item.times)).toEqual([ -2, 3 ]);
+		expect(info.items.map(item => item.times)).toEqual([ 0, 3 ]);
 		expect(info.roll().map(result => result.item?.label)).toEqual([ "b", "b", "b" ]);
 	});
 
