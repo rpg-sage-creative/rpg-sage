@@ -138,9 +138,20 @@ describe("CharacterBase", () => {
 		});
 
 		test("setting a value to undefined deletes the key", () => {
-			const c = char();
+			const core:any = {};
+			const c = char(core);
 			c.setSheetValue("k", "v");
 			c.setSheetValue("k", undefined);
+			expect(core.sheet).toEqual({});
+			expect(c.getSheetValue("k")).toBeUndefined();
+		});
+
+		test("setting a value to null deletes the key", () => {
+			const core:any = {};
+			const c = char(core);
+			c.setSheetValue("k", "v");
+			c.setSheetValue("k", null);
+			expect(core.sheet).toEqual({});
 			expect(c.getSheetValue("k")).toBeUndefined();
 		});
 
@@ -153,6 +164,26 @@ describe("CharacterBase", () => {
 		test("getSheetValue preserves non-string values", () => {
 			const c = char({ sheet:{ n:42 } });
 			expect(c.getSheetValue<number>("n")).toBe(42);
+		});
+
+		test("getSheetValue coerces a legacy stored null to undefined", () => {
+			const c = char({ sheet:{ k:null } });
+			expect(c.getSheetValue("k")).toBeUndefined();
+		});
+
+		test("removeSheetValue deletes the key", () => {
+			const core:any = {};
+			const c = char(core);
+			c.setSheetValue("k", "v");
+			c.removeSheetValue("k");
+			expect(core.sheet).toEqual({});
+			expect(c.getSheetValue("k")).toBeUndefined();
+		});
+
+		test("removeSheetValue is a no-op for a missing key", () => {
+			const c = char();
+			c.removeSheetValue("missing");
+			expect(c.getSheetValue("missing")).toBeUndefined();
 		});
 
 	});
@@ -205,7 +236,7 @@ describe("CharacterBase", () => {
 
 			const unmatched = char({ name:"Zed" });
 			unmatched.setSheetMacroUser(user as any);
-			expect(unmatched.getSheetValue("macroUserId")).toBeNull();
+			expect(unmatched.getSheetValue("macroUserId")).toBeUndefined();
 		});
 
 		test("a macro carrying both dialog and dice is excluded so the DiceMacroBase cast stays sound", () => {

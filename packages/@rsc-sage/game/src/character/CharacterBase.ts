@@ -2,7 +2,7 @@ import type { GameSystemCode } from "@rsc-sage/data";
 import { HasIdCore, type IdCore } from "@rsc-utils/class-utils";
 import { generateSnowflake } from "@rsc-utils/id-utils";
 import { StringMatcher } from "@rsc-utils/string-utils";
-import type { Optional } from "@rsc-utils/type-utils";
+import { isNullOrUndefined, type Optional } from "@rsc-utils/type-utils";
 import type { DiceMacroBase, MacroBase } from "../dice/index.js";
 
 type MessageReference = { channelId:string; guildId:string|undefined; messageId:string|undefined; };
@@ -116,16 +116,30 @@ export abstract class CharacterBase<
 	public set userId(userId: Optional<string>) { this.core.userId = userId ?? undefined; }
 
 	//#region interactive char sheet
-	private get sheet(): TSimpleMap { return this.core.sheet ?? (this.core.sheet = {}); }
+	/** Lazily creates the sheet object. */
+	private get sheet(): Record<string, any> { return this.core.sheet ??= {}; }
+	/**
+	 * Coerces old null values to undefined.
+	 * @TODO Decide if empty/blank strings should be allowed.
+	 */
 	public getSheetValue<V = string>(key: string): V | undefined {
-		return this.sheet[key];
+		return this.sheet[key] ?? undefined;
 	}
-	public setSheetValue<V>(key: string, value: V): void {
-		if (value === undefined) {
-			delete this.sheet[key];
+	/**
+	 * Sets the key/value pair on the sheet.
+	 * Passing null or undefined instead calls {@link removeSheetValue}.
+	 * @TODO Decide if empty/blank strings should be allowed.
+	 */
+	public setSheetValue<V>(key: string, value: Optional<V>): void {
+		if (isNullOrUndefined(value)) {
+			this.removeSheetValue(key);
 		}else {
 			this.sheet[key] = value;
 		}
+	}
+	/** Explicitly removes the key from the sheet. */
+	public removeSheetValue(key: string): void {
+		delete this.sheet[key];
 	}
 	//#endregion
 
@@ -155,7 +169,7 @@ export abstract class CharacterBase<
 		if (this.getSheetMacros("user", macroUser).length > 0) {
 			this.setSheetValue("macroUserId", macroUser.id);
 		}else {
-			this.setSheetValue("macroUserId", null);
+			this.removeSheetValue("macroUserId");
 		}
 	}
 

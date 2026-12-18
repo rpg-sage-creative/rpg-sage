@@ -120,7 +120,7 @@ function setMacroUser(character: PathbuilderCharacter, macroUser: User): void {
 	if (getUserMacros(character, macroUser).length > 0) {
 		character.setSheetValue("macroUserId", macroUser.id);
 	}else {
-		character.setSheetValue("macroUserId", null);
+		character.removeSheetValue("macroUserId");
 	}
 }
 
