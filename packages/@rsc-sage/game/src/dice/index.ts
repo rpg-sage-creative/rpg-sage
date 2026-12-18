@@ -1,7 +1,6 @@
 export * from "./dice/index.js";
 export * from "./macro/index.js";
 export * from "./manipulate/index.js";
-export * from "./markup/index.js";
 export * from "./math/index.js";
 export * from "./roll/index.js";
 export * from "./stats/index.js";
@@ -14,6 +13,7 @@ export * from "./grade.js";
 export * from "./hasSecretFlag.js";
 export * from "./isRandomItem.js";
 export * from "./mapDicePartToRollString.js";
+export * from "./markRollData.js";
 export * from "./matchBasicDice.js";
 export * from "./removeDesc.js";
 export * from "./sumDiceParts.js";

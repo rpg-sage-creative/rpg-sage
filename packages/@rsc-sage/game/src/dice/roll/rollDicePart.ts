@@ -3,7 +3,7 @@ import { rollDice } from "@rsc-utils/random-utils";
 import type { TDicePart } from "../dice/DicePart.js";
 import { rollDataMapper } from "../internal/rollDataMapper.js";
 import { rollDataSorter } from "../internal/rollDataSorter.js";
-import { markRollData } from "../markup/markRollData.js";
+import { markRollData } from "../markRollData.js";
 import type { SortedRollData } from "../types/SortedDataRoll.js";
 
 /** Creates the SortedRollData used to generate formatted dice output. */
