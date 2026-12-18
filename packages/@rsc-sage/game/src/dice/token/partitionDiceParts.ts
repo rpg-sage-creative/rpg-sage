@@ -1,5 +1,10 @@
 import type { TDicePart } from "../dice/DicePart.js";
 
+/**
+ * Splits an array of DicePart objects into nested array of DicePart objects that represent separate Dice objects.
+ * An XdY dice component w/o a +/- sign starts a new Dice object, and thus starts a new array.
+ * A Dice object can have only one test, so if we hit a test while the current array has one, start a new array.
+ */
 export function partitionDiceParts(diceParts: TDicePart[]): TDicePart[][] {
 	let currentDice: TDicePart[];
 	const partedDice: TDicePart[][] = [];
@@ -12,5 +17,5 @@ export function partitionDiceParts(diceParts: TDicePart[]): TDicePart[][] {
 		}
 		currentDice.push(dicePart);
 	});
-	return partedDice.filter(array => array.length);
+	return partedDice;
 }
