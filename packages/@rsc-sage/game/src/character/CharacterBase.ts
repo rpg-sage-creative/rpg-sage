@@ -149,7 +149,7 @@ export abstract class CharacterBase<
 
 	public getActiveSections(): SectionType[] {
 		const PlayerCharacter = this.constructor as typeof CharacterBase;
-		return PlayerCharacter.getCharacterSections(this.getSheetValue<SectionType>("activeView"))
+		return PlayerCharacter.getCharacterSections<SectionType, ViewType>(this.getSheetValue<ViewType>("activeView"))
 			?? this.getSheetValue<SectionType[]>("activeSections")
 			?? PlayerCharacter.getCharacterSections("Combat") ?? [];
 	}
