@@ -192,14 +192,13 @@ export class DicePart<
 	}
 
 	protected toManipulationString(leftPad?: string, rightPad?: string): string {
-		return this.manipulation?.map(m => {
+		return this.manipulation.map(m => {
 			return m.dropKeep?.toString(leftPad, rightPad)
 				?? m.explode?.toString(leftPad, rightPad)
 				?? m.threshold?.toString(leftPad, rightPad);
 		})
 		.filter(s => s?.length)
-		.join("")
-		?? "";
+		.join("");
 	}
 
 	public toRollString(): string { return ""; }
