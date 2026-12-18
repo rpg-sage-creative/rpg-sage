@@ -83,6 +83,11 @@ function getOrCreateUserTotal(totals: PostCurrencyDataTotal[], userId: Snowflake
 	return created;
 }
 
+/**
+ * Computes the totals/summary records for each user across all events in the data.
+ * Ignores any existing `data.totals`; the caller assigns the returned array (e.g., `data.totals = calculatePostCurrencyTotals(data)`).
+ * @TODO determine if that was the intended way to do this or if development was halted partway.
+ */
 export function calculatePostCurrencyTotals(data: PostCurrencyData): PostCurrencyDataTotal[] {
 	const totals: PostCurrencyDataTotal[] = [];
 
