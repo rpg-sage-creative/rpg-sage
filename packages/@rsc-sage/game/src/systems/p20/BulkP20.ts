@@ -24,7 +24,7 @@ export class BulkP20 {
 	public constructor(bulk?: number | string) {
 		this.isInvalid = false;
 		this.isNegligible = false;
-		this.isLight= false;
+		this.isLight = false;
 		this.lightBulk = 0;
 		this.wholeBulk = 0;
 		this.numberValue = 0;
@@ -151,7 +151,7 @@ export class BulkP20 {
 			|| bulk === 0;
 	}
 
-	/** TypeGuard for valid bulk values: "L" (or 0.1), "-" (or emdash or 0), integer > 0, or `${intgeger > 0}L` */
+	/** TypeGuard for valid bulk values: "L" (or 0.1), "-" (or emdash or 0), integer > 0, or `${integer > 0}L` */
 	public static isValidBulk(bulk: unknown): bulk is number | L | `${Units}${L}` {
 		// light and negligible test exact values
 		if (BulkP20.isLight(bulk) || BulkP20.isNegligible(bulk)) return true;
