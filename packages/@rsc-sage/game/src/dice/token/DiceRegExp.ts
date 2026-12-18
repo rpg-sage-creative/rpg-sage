@@ -41,5 +41,3 @@ export const DiceRegExp = regex("i")`
 	d                       # die size indicator
 	(?<dieSize> \d+ )       # capture die size
 ` as TypedRegExp<DiceRegExpGroups>;
-
-// const DiceRegExpG = globalizeRegex<TypedRegExp<DiceRegExpGroups>>(DiceRegExp);
