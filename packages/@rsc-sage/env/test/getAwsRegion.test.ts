@@ -27,8 +27,8 @@ describe("getAwsRegion", () => {
 		}
 	});
 
-	test(`getAwsRegion("badRegion") === undefined for a region outside the allow-list \`badRegion="eu-west-1"\``, () => {
-		injectArg("badRegion", "eu-west-1");
+	test(`getAwsRegion("badRegion") === undefined for a value outside the allow-list \`badRegion="not-a-region"\``, () => {
+		injectArg("badRegion", "not-a-region");
 		expect(getAwsRegion("badRegion")).toBeUndefined();
 	});
 
