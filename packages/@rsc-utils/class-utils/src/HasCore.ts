@@ -1,3 +1,4 @@
+import type { Optional } from "@rsc-utils/type-utils";
 import { HasCache } from "./HasCache.js";
 
 /** The most basic Core used. */
@@ -28,7 +29,7 @@ export abstract class HasCore<
 	}
 
 	/** Returns true if the given object is this object or this object's core. */
-	public is(value: TypedCore | HasCore<TypedCore, ObjectType>): boolean {
+	public is(value: Optional<TypedCore | HasCore<TypedCore, ObjectType>>): boolean {
 		if (value && this.core) {
 			if (value === this || value === this.core) {
 				return true;

@@ -1,8 +1,8 @@
 import { describe, expect, test } from "vitest";
-import { HasIdCore } from "../build/index.js";
+import { HasIdCore, type IdCore } from "../build/index.js";
 
-class HasIdCoreTester extends HasIdCore {
-	get [Symbol.toStringTag]() { return "HasIdCoreTester"; }
+class HasIdCoreTester extends HasIdCore<IdCore> {
+	public [Symbol.toStringTag]() { return "HasIdCoreTester"; }
 }
 
 const snowflake = `1234567890123456`;

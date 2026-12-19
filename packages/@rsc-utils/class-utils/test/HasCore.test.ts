@@ -1,7 +1,9 @@
 import { describe, expect, test } from "vitest";
-import { HasCore } from "../build/index.js";
+import { HasCore, type Core } from "../build/index.js";
 
-class HasCoreTester extends HasCore { }
+class HasCoreTester extends HasCore<Core> {
+	public declare core: Core;
+}
 
 describe("class", () => {
 	describe("HasCore", () => {
@@ -17,7 +19,8 @@ describe("class", () => {
 		});
 
 		test(`hasCore.is({core:hasCore.core})`, () => {
-			expect(hasCore.is({core:hasCore.core})).toBe(true);
+			// TYPING GAP: is() matches anonymous {core} wrappers at runtime, but the signature only declares TypedCore | HasCore
+			expect(hasCore.is({ core:hasCore.core } as unknown as HasCore<Core>)).toBe(true);
 		});
 
 		test(`hasCore.is(hasCore.toJSON())`, () => {

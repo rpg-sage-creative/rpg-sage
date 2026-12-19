@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { isErrorLike } from "../build/index.js";
+import { isErrorLike, type ErrorLike } from "../build/index.js";
 
 describe("isErrorLike", () => {
 
@@ -77,13 +77,13 @@ describe("isErrorLike", () => {
 	describe("with a function tester", () => {
 
 		test(`the tester result is returned`, () => {
-			expect(isErrorLike({ message:`m`, name:`Custom` }, err => err.name === `Custom`)).toBe(true);
-			expect(isErrorLike({ message:`m`, name:`Custom` }, err => err.name === `Other`)).toBe(false);
+			expect(isErrorLike({ message:`m`, name:`Custom` }, (err): err is ErrorLike<"Custom"> => err.name === `Custom`)).toBe(true);
+			expect(isErrorLike({ message:`m`, name:`Custom` }, (err): err is ErrorLike<"Other"> => err.name === `Other`)).toBe(false);
 		});
 
 		test(`the tester is not called for non-ErrorLike values`, () => {
 			let called = false;
-			isErrorLike(null, () => { called = true; return true; });
+			isErrorLike(null, (err): err is ErrorLike => { called = true; return true; });
 			expect(called).toBe(false);
 		});
 

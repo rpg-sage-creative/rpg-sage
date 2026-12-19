@@ -27,7 +27,7 @@ type ProgressTrackerOptions = {
 	/** The label that distinguishes this tracker from other trackers. */
 	label: string;
 	/** A logger to report progress to instead of bespoke handlers. */
-	logger?: LoggerLike;
+	logger?: Partial<LoggerLike>;
 	/** Total count of items to track progress of. */
 	total?: number;
 	/** If true then increment events are sent to logger.trace() */
@@ -36,7 +36,7 @@ type ProgressTrackerOptions = {
 
 type WithEventOptions = ProgressTrackerOptions & ProgressTrackerEventHandlers;
 
-export type WithLoggerOptions = ProgressTrackerOptions & {
+export type WithLoggerOptions = Omit<ProgressTrackerOptions, "logger"> & {
 	/** A logger to report progress to instead of bespoke handlers. */
 	logger: Partial<LoggerLike>;
 };
