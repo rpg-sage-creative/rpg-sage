@@ -1,5 +1,5 @@
 import { isErrorLike } from "@rsc-utils/error-utils";
-import { stringifyJson } from "@rsc-utils/json-utils";
+import { prettifyJson } from "@rsc-utils/json-utils";
 import { Logger } from "@rsc-utils/logger-utils";
 import type { TypedRegExp } from "@rsc-utils/regexp-utils";
 import type { DiscordAPIError as TDiscordApiError } from "discord.js";
@@ -45,7 +45,7 @@ function isWarnCode(code?: string | number): boolean {
 }
 
 /** Logging helper for formatting logged objects. */
-export function stringifyError(err: unknown): string {
+function stringifyError(err: unknown): string {
 
 	// error messages can be formatted by name, message, and stack
 	if (isErrorLike(err)) {
@@ -60,7 +60,7 @@ export function stringifyError(err: unknown): string {
 	}
 
 	// stringify the object
-	return stringifyJson(err);
+	return prettifyJson(err);
 
 }
 
