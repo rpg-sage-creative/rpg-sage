@@ -1,16 +1,10 @@
-import { describe, expect, test, vi } from "vitest";
+import { beforeEach, describe, expect, test } from "vitest";
+import { testing } from "@rsc-utils/random-utils";
 
-// dice rolling flows through random-utils -> node:crypto with no injectable seam,
-// so the workspace module is mocked to pop from a queue (falling back to real crypto).
-const { rollQueue } = vi.hoisted(() => ({ rollQueue: [] as number[] }));
-vi.mock("@rsc-utils/random-utils", async (importOriginal) => {
-	const actual = await importOriginal<typeof import("@rsc-utils/random-utils")>();
-	return {
-		...actual,
-		rollDie: (sides:number) => rollQueue.length ? rollQueue.shift()! : actual.rollDie(sides),
-		rollDice: (count:number, sides:number) => rollQueue.length ? Array.from({ length:count }, () => rollQueue.shift()!) : actual.rollDice(count, sides),
-	};
-});
+// random-utils exposes the sanctioned injection point: every roll flows through
+// randomInt, which pops queued test values (range-checked against min..max on pop)
+// before reaching node:crypto, and resumes real randomness when the queue is empty.
+const { clearTestInts, setRandomIntResults } = testing;
 
 import { Dice } from "../../../build/dice/dice/Dice.js";
 import { DiceGroup } from "../../../build/dice/dice/DiceGroup.js";
@@ -18,8 +12,12 @@ import { DicePart } from "../../../build/dice/dice/DicePart.js";
 import { DiceDropKeep, DiceDropKeepType } from "../../../build/dice/manipulate/DiceDropKeep.js";
 import { DiceExplode } from "../../../build/dice/manipulate/DiceExplode.js";
 
-const seeded = (...values: number[]) => { rollQueue.push(...values); };
+const seeded = (...values: number[]) => { setRandomIntResults(...values); };
 const part = (args:any) => DicePart.create(args);
+
+beforeEach(() => {
+	clearTestInts();
+});
 
 describe("DicePart", () => {
 

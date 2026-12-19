@@ -1,10 +1,9 @@
-import { Season } from "@rsc-utils/date-utils";
 import { GDate, type SimpleDice } from "@rsc-sage/game";
+import { Season } from "@rsc-utils/date-utils";
 import { cloneJson } from "@rsc-utils/json-utils";
 import { fahrenheitToCelsius } from "@rsc-utils/number-utils";
-import { rollDiceString, rollDie } from "@rsc-utils/random-utils";
+import { randomInt, rollDiceString, rollDie } from "@rsc-utils/random-utils";
 import { isDefined } from "@rsc-utils/type-utils";
-import { randomInt } from "node:crypto";
 import { WindStrength, rollOnTable, rollTemperatureVariation, type CloudCoverTableItem, type PrecipitationTableItem, type WindTableItem } from "../index.js";
 import {
 	ClimateType,
@@ -30,7 +29,7 @@ function roll(diceString: SimpleDice | "0" | "1"): number {
 	return rollDiceString(diceString) ?? 0;
 }
 function rollDelta(): number {
-	const multiplier = randomInt(2) ? 1 : -1;
+	const multiplier = randomInt(0, 1) ? 1 : -1;
 	return roll("1d3-1") * multiplier;
 }
 
@@ -427,7 +426,7 @@ function randomWeather(properties: IGenParameters, date: GDate): IWeatherDayResu
 			low: low,
 			cloudCover: cloudCover,
 			precipIntensity: precipIntensity,
-			precipStart: hasPrecip ? randomInt(24) : undefined,
+			precipStart: hasPrecip ? randomInt(0, 23) : undefined,
 			// precipDuration: undefined,
 			// precipItem: undefined,
 			// windStrength: undefined,

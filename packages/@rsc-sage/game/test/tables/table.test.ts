@@ -1,27 +1,19 @@
-import { beforeEach, describe, expect, test, vi } from "vitest";
+import { beforeEach, describe, expect, test } from "vitest";
+import { testing } from "@rsc-utils/random-utils";
 
-// No injectable seam exists for dice/table randomness (all rolls flow through
-// random-utils -> node:crypto, and vi.mock cannot intercept Node builtins), so the
-// workspace module itself is mocked: rollDie/rollDice pop from a queue, falling back to
-// real crypto when empty. This is the single deterministic chokepoint for every roll.
-const { rollQueue } = vi.hoisted(() => ({ rollQueue: [] as number[] }));
-vi.mock("@rsc-utils/random-utils", async (importOriginal) => {
-	const actual = await importOriginal<typeof import("@rsc-utils/random-utils")>();
-	return {
-		...actual,
-		rollDie: (sides:number) => rollQueue.length ? rollQueue.shift()! : actual.rollDie(sides),
-		rollDice: (count:number, sides:number) => rollQueue.length ? Array.from({ length:count }, () => rollQueue.shift()!) : actual.rollDice(count, sides),
-	};
-});
+// random-utils exposes the sanctioned injection point: every roll flows through
+// randomInt, which pops queued test values (range-checked against min..max on pop)
+// before reaching node:crypto, and resumes real randomness when the queue is empty.
+const { clearTestInts, remainingTestInts, setRandomIntResults } = testing;
 
 import { NextTableInfo, Table, TableItem, TableResultsItem } from "../../build/tables/table.js";
 
-const seeded = (...values: number[]) => { rollQueue.push(...values); };
+const seeded = (...values: number[]) => { setRandomIntResults(...values); };
 
 describe("Table", () => {
 
 	beforeEach(() => {
-		rollQueue.length = 0;
+		clearTestInts();
 	});
 
 	describe("construction", () => {
@@ -276,7 +268,7 @@ describe("TableItem", () => {
 describe("TableResultsItem", () => {
 
 	beforeEach(() => {
-		rollQueue.length = 0;
+		clearTestInts();
 	});
 
 	test("resolves its value to an item on the table", () => {
@@ -317,7 +309,7 @@ describe("TableResultsItem", () => {
 		seeded(2, ...Array.from({ length: 25 }, () => 1)); // times = 2; sub-rolls all hit the unlabeled item
 		const result = new TableResultsItem(main, 1);
 		expect(result.items).toHaveLength(2);
-		expect(rollQueue.length).toBe(23); // one pass: 1 times roll + 2 sub-rolls; the old count burned all 10 retries
+		expect(remainingTestInts()).toHaveLength(25); // only the times roll consumed — the d1 sub-rolls short-circuit in rollDie (sides === 1 returns 1 without touching randomInt), unlike the old queue mock which popped regardless
 	});
 
 	test("duplicate next-table labels trigger a re-roll until unique", () => {
@@ -326,7 +318,7 @@ describe("TableResultsItem", () => {
 		seeded(2, 1, 1, 1, 2); // times = 2; first pass rolls x,x (duplicate), second pass rolls x,y
 		const result = new TableResultsItem(main, 1);
 		expect(result.items.map(item => item.item?.label)).toEqual([ "x", "y" ]);
-		expect(rollQueue.length).toBe(0); // exactly two passes: 1 times roll + 2 + 2 sub-rolls
+		expect(remainingTestInts()).toEqual([]); // exactly two passes: 1 times roll + 2 + 2 sub-rolls
 	});
 
 	test("toHtmlString renders label and text cells", () => {
@@ -366,7 +358,7 @@ describe("TableResultsItem", () => {
 describe("NextTableInfo", () => {
 
 	beforeEach(() => {
-		rollQueue.length = 0;
+		clearTestInts();
 	});
 
 	test("parses pipe-separated targets, dice and times", () => {

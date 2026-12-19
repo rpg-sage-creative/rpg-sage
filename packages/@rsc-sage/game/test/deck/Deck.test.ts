@@ -1,7 +1,9 @@
 import { describe, expect, test, vi } from "vitest";
 
-// Deck uses random-utils shuffle/randomItems with no injectable seam; identity-shuffle
-// and head-slice keep play/shuffle deterministic without touching crypto.
+// Deck uses random-utils shuffle/randomItems — these DO flow through the `testing`
+// seam (randomIndex -> randomInt), but seeding values cannot produce a deterministic
+// ORDER; the identity-shuffle and head-slice mocks below are the simpler determinism
+// strategy for deck play/shuffle tests.
 vi.mock("@rsc-utils/random-utils", async (importOriginal) => {
 	const actual = await importOriginal<typeof import("@rsc-utils/random-utils")>();
 	return {
