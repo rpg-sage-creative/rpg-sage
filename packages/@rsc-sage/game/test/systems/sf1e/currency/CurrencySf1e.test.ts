@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { CurrencySF1e } from "../../../../build/systems/sf1e/currency/CurrencySF1e.js";
+import { CurrencySF1e } from "../../../../build/systems/sf1e/currency/CurrencySf1e.js";
 
 describe("CurrencySF1e", () => {
 
