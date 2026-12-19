@@ -32,7 +32,7 @@ function s0101(tierInfo: TTierInfo): Map<string, TFactionLeader> {
 		{ name: "Gorm Greathammer", faction: "Grand Archive", grandArchive: true, missions: ["Flotsam Graveyard", "Petals District", "Precipice Quarter"], mission: "", attendee: "", additionalAidOptions: ["disrupting weapons, heal, or magic missile", "false life, sound burst, or web"], additionalAid: "" }
 	];
 	let factionLeadersByMission = new Map<TMission, TFactionLeader>();
-	for (let i = factionLeaders.length; i--;) {
+	for (let i = 0; i < factionLeaders.length; i++) {
 		let mission: TMission;
 		do {
 			let result = rollDie(3);
@@ -190,7 +190,7 @@ function s0101D(sageMessage: SageMessage, tierInfo: TTierInfo, faction: TPfsFact
 	let renderableContent = createPfsRenderableContent(sageMessage);
 	let leaderCounts = [0, 0, 0, 0, 0, 0, 0, 0, 0],
 		totalLeaders = 3 + (tierInfo.pcCount > 4 ? tierInfo.pcCount - 4 : 0);
-	for (let i = totalLeaders; i--;) {
+	for (let i = 0; i < totalLeaders; i++) {
 		leaderCounts[rollDie(8)]++;
 	}
 	renderableContent.appendTitledSection(`<b>D: Westgate - Statue Street (${faction})</b>`, `<b>Crowd ${tierInfo.lowTier ? "Leaders" : "Agitators"}</b> ${totalLeaders}`);

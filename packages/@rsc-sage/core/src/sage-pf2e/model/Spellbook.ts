@@ -197,9 +197,9 @@ type TRandomSpellbookMeta = {
 };
 
 function addCantrips({ arcaneSchool, spells, traditionCollection, totalSpellsAtThisLevel }: TRandomSpellbookMeta): void {
-	for (let i = totalSpellsAtThisLevel; i--;) {
+	for (let i = 0; i < totalSpellsAtThisLevel; i++) {
 		let pool = traditionCollection.filter(0).filter(Source.Core).exclude(spells.names);
-		if (arcaneSchool && i < 5 && pool.filter(arcaneSchool).count) {
+		if (arcaneSchool && i >= totalSpellsAtThisLevel - 5 && pool.filter(arcaneSchool).count) {
 			pool = pool.filter(arcaneSchool);
 		}
 		spells.add(pool.random());

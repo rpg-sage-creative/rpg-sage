@@ -251,7 +251,7 @@ export class Coins extends HasCore<CoinsCore> implements Comparable<Coins> {
 			throw new Error("Not Implemented");
 		}
 		const coins = new Coins();
-		for (let i = times; i--;) {
+		for (let i = 0; i < times; i++) {
 			coins.add(this);
 		}
 		return coins;

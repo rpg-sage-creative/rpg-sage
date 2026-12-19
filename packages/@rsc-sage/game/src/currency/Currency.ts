@@ -304,7 +304,7 @@ implements Comparable<AnyCurrency> {
 			const clone = this.clone();
 
 			// add while we still have iterations
-			for (let i = iterations; i > 0; i--) {
+			for (let i = 0; i < iterations; i++) {
 				this.add(clone);
 			}
 

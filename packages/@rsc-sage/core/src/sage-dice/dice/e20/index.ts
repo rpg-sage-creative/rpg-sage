@@ -580,9 +580,9 @@ export class DiceGroup extends baseDiceGroup<DiceGroupCore, Dice, DiceGroupRoll>
 		if (skillDicePart.isRollable && skillDicePart.hasSpecialization) {
 			const skillDie = skillDicePart.skillDie;
 			const specializationLadder = getLadder("d2");
-			if (specializationLadder.indexOf(skillDie) > 0) {
-				for (let index = specializationLadder.indexOf(skillDie); index--;) {
-					const stepSkillDie = specializationLadder[index];
+			const specializationIndex = specializationLadder.indexOf(skillDie);
+			if (specializationIndex > 0) {
+				specializationLadder.slice(0, specializationIndex).reverse().forEach(stepSkillDie => {
 					const [count, sides] = stepSkillDie.split("d");
 					dice.push(Dice.create([new DicePart({
 						objectType: "DicePart",
@@ -595,7 +595,7 @@ export class DiceGroup extends baseDiceGroup<DiceGroupCore, Dice, DiceGroupRoll>
 						noSort: false,
 						skillDie: stepSkillDie
 					})]));
-				}
+				});
 			}
 		}
 		return DiceGroup.create(dice, diceOutputType);

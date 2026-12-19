@@ -75,7 +75,7 @@ export class Bulk {
 	}
 	public multiply(count: number): Bulk {
 		const bulk = new Bulk();
-		for (let i = count; i--;) {
+		for (let i = 0; i < count; i++) {
 			bulk.add(this);
 		}
 		return bulk;

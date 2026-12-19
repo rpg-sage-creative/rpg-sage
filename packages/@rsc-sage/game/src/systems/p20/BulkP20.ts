@@ -109,7 +109,7 @@ export class BulkP20 {
 	/** Creates a new BulkP20 object with the value of this one multiplied {count} times. */
 	public multiply(count: number): BulkP20 {
 		const bulk = new BulkP20();
-		for (let i = count; i > 0; i--) {
+		for (let i = 0; i < count; i++) {
 			bulk.add(this);
 		}
 		return bulk;

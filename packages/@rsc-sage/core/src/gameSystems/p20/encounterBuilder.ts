@@ -235,7 +235,9 @@ async function parseEncounter(sageCommand?: SageCommand, messages?: Message[], c
 				let { code, count, level } = parseEncounterItem(option.value);
 				const array = encounter[code === "sh" ? "simpleHazards" : code === "ch" ? "complexHazards" : "creatures"];
 				if (array && count > 0) {
-					while (count--) array.push(level);
+					for (let i = 0; i < count; i++) {
+						array.push(level);
+					}
 				}
 			});
 		}

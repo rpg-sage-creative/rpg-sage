@@ -43,7 +43,7 @@ function moveImage(image: TGameMapImage, ...directions: Direction[]): boolean {
 	const [startCol, startRow] = image.pos;
 
 	const moveImage = (distance: number, ...posDirs: PosDir[]) => {
-		while (distance--) {
+		for (let i = 0; i < distance; i++) {
 			move(image, ...posDirs);
 		}
 	};

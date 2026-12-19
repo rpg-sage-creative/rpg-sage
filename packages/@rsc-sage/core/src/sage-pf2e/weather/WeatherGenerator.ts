@@ -404,7 +404,7 @@ function randomWeather(properties: IGenParameters, date: GDate): IWeatherDayResu
 		days: IWeatherDayResult[] = [];
 
 	let tempDuration = roll(tempVariationItem.duration);
-	while (tempDuration--) {
+	for (let i = 0; i < tempDuration; i++) {
 		const precipFrequency = properties.desert ? PrecipitationFrequencyType.Drought : getBasePrecipitationFrequency(properties.climate, season, properties.elevation),
 			hasPrecip = testForPrecipitation(precipFrequency),
 			precipIntensity = hasPrecip ? getBasePrecipitationIntensity(properties.climate, season, properties.elevation) : undefined,
