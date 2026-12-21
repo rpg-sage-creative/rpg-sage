@@ -6,6 +6,7 @@
 	"type": "module",
 	"devDependencies": {
 		"@rsc-tools/dev": "workspace:",
+		"@rsc-tools/test": "workspace:",
 		"@types/node": "^24.12.2",
 		"typescript": "^7.0.2",
 		"vitest": "^4.1.11"

@@ -174,8 +174,8 @@
 		{ "path": "./packages/@rsc-apps/pixels-relay-server" },
 
 		// not referenced here:
-		// @rsc-tools/dev is built separately via the build-tools script (bootstraps this build)
-		// tools/@rsc-tools/test and tools/@rsc-tools/release have no tsconfig.json
+		// @rsc-tools/dev and @rsc-tools/test are built separately via the build-tools script (bootstraps this build)
+		// tools/@rsc-tools/release has no tsconfig.json
 		// packages/@rsc-chat/chat-utils is an empty directory (no package.json or src)
 	]
 }

@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { tagLiterals } from "@rsc-tools/dev";
+import { hasInternet } from "@rsc-tools/test";
 import { getJson } from "@rsc-utils/https-utils";
 import { Logger, error } from "@rsc-utils/logger-utils";
 import { afterAll, afterEach, beforeAll, describe, expect, test } from "vitest";
@@ -15,11 +16,13 @@ function toTestFileUrl(name: string): string {
 }
 
 let scratch: string;
+let online = false;
 
-beforeAll(() => {
+beforeAll(async () => {
 	Logger.init({ dev:true });
 	scratch = mkdtempSync(join(tmpdir(), "cache-utils-pdf-"));
 	PdfCacher.globalCachePath = join(scratch, "cache");
+	online = await hasInternet();
 });
 
 afterAll(() => {
@@ -31,11 +34,11 @@ describe("pdf", () => {
 	describe("PdfCacher", () => {
 
 		const tests = [
-			{ url:"https://code.rpgsage.app/test/pdf/pathbuilder-2e-mal-level-4.pdf", values:[{ key:"CharacterName",value:"Malken'throp (Mal)"}] },
+			{ url:"https://code.rpgsage.app/test/pdf/pathbuilder-2e-mal-level-4.pdf", values:[{ key:"CharacterName",value:"Malken'throp (Mal)"}], network:true },
 			{ url:toTestFileUrl("BudMastercraft.pdf"), values:[{ key:"text_1wgcm", value:"Character Name" }] },
 		];
 
-		tests.forEach(({ url, values }) => {
+		tests.forEach(({ url, values, network }) => {
 
 			const testFields = (fieldManager: any) => {
 				values.forEach(({ key, value }) => {
@@ -45,7 +48,8 @@ describe("pdf", () => {
 
 			describe(url, () => {
 
-				test(tagLiterals`await PdfCacher.read(${url}).catch(error)`, async () => {
+				test(tagLiterals`await PdfCacher.read(${url}).catch(error)`, async ({ skip }) => {
+					if (network && !online) skip("TODO: re-run when internet is back");
 					const content = await PdfCacher.read(url).catch(error);
 					expect(content).toBeDefined();
 					const jsonManager = PdfJsonManager.from(content as any);
@@ -54,7 +58,8 @@ describe("pdf", () => {
 					testFields(jsonManager.fields);
 				}, 15*1000);
 
-				test(tagLiterals`await PdfCacher.readFields(${url}).catch(error)`, async () => {
+				test(tagLiterals`await PdfCacher.readFields(${url}).catch(error)`, async ({ skip }) => {
+					if (network && !online) skip("TODO: re-run when internet is back");
 					const fieldManager = await PdfCacher.readFields(url).catch(error);
 					expect(fieldManager).toBeDefined();
 					testFields(fieldManager);

@@ -5,21 +5,26 @@ import type { AddressInfo, Socket } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { tagLiterals } from "@rsc-tools/dev";
+import { hasInternet } from "@rsc-tools/test";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { classifyError, getBuffer, HttpError } from "../build/index.js";
 
 describe("https", () => {
 	describe("getBuffer", () => {
 
+		let online = false;
+
 		const urlOne = "https://code.rpgsage.app/test/json/some.json";
-		test(tagLiterals`getBuffer(${urlOne})`, async () => {
+		test(tagLiterals`getBuffer(${urlOne})`, async ({ skip }) => {
+			if (!online) skip("TODO: re-run when internet is back");
 			const buffer = await getBuffer(urlOne);
 			expect(Buffer.isBuffer(buffer)).toBe(true);
 			expect(buffer.byteLength).toBeGreaterThan(0);
 		});
 
 		const urlImage = "https://code.rpgsage.app/test/img/259x591-21413.jpg";
-		test(tagLiterals`getBuffer(${urlImage})`, async () => {
+		test(tagLiterals`getBuffer(${urlImage})`, async ({ skip }) => {
+			if (!online) skip("TODO: re-run when internet is back");
 			const buffer = await getBuffer(urlImage);
 			expect(Buffer.isBuffer(buffer)).toBe(true);
 			expect(buffer.byteLength).toBe(21413);
@@ -59,8 +64,9 @@ describe("https", () => {
 
 		let scratch: string;
 
-		beforeAll(() => {
+		beforeAll(async () => {
 			scratch = mkdtempSync(join(tmpdir(), "https-utils-getBuffer-"));
+			online = await hasInternet();
 		});
 
 		afterAll(() => {

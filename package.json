@@ -84,7 +84,7 @@
 		"postscrub": "pnpm install --prefer-offline",
 		"scrubIfMissing": "[ -d './node_modules' ] && [ -f './pnpm-lock.yaml' ] || pnpm scrub",
 		"prebuild-tools": "rm -rf tools/*/*/build tools/*/*/mjs tools/*/*/*.tsbuildinfo",
-		"build-tools": "tsc -b --force tools/@rsc-tools/dev/tsconfig.json",
+		"build-tools": "tsc -b --force tools/@rsc-tools/dev/tsconfig.json tools/@rsc-tools/test/tsconfig.json",
 		"prebuild": "pnpm scrubIfMissing && pnpm build-tools && pnpm run --sequential '/^build::.*/'",
 		"build::clean-build-folder": "rm -rf build packages/*/*/build || true",
 		"build::clean-build-info": "rm -f *.tsbuildinfo packages/*/*/*.tsbuildinfo || true",

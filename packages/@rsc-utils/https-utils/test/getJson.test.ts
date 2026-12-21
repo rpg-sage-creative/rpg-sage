@@ -1,15 +1,22 @@
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tagLiterals } from "@rsc-tools/dev";
-import { describe, expect, test } from "vitest";
+import { hasInternet } from "@rsc-tools/test";
+import { beforeAll, describe, expect, test } from "vitest";
 import { getJson } from "../build/index.js";
 
+let online = false;
+
+beforeAll(async () => {
+	online = await hasInternet();
+});
 
 describe("https", () => {
 	describe("getJson", () => {
 
 		const urlOne = "https://code.rpgsage.app/test/json/some.json";
-		test(tagLiterals`getJson(${urlOne})`, async () => {
+		test(tagLiterals`getJson(${urlOne})`, async ({ skip }) => {
+			if (!online) skip("TODO: re-run when internet is back");
 			const json = await getJson(urlOne, { logPercent:true });
 			expect(Array.isArray(json)).toBe(true);
 		});
@@ -22,7 +29,8 @@ describe("https", () => {
 
 		const urlSF1e = "https://hephaistos.online/query";
 		const dataSF1e = {"query":`{\n\tcharacters(readOnlyPermalinkId: "213430835") {\n\t\tjson\n\t}\n}`};
-		test(tagLiterals`getJson(${urlSF1e}, ${dataSF1e})`, async () => {
+		test(tagLiterals`getJson(${urlSF1e}, ${dataSF1e})`, async ({ skip }) => {
+			if (!online) skip("TODO: re-run when internet is back");
 			const graphQlJson = await getJson(urlSF1e, { postData:dataSF1e, logPercent:true });
 			expect(graphQlJson).toBeDefined();
 			// const { data:{ characters:{ 0:{ json:raw } } } } = graphQlJson;
