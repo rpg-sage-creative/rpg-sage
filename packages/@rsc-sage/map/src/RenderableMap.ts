@@ -15,7 +15,7 @@ function catchBufferFetch(err: any): false | null {
 		Logger.package("@rsc-sage/map").warn(`MapServer down.`);
 		return false;
 	}else {
-		Logger.package("@rsc-sage/map").error(`MapServer error:`, err);
+		Logger.package("@rsc-sage/map").error({ err }, `MapServer error:`);
 		return null;
 	}
 }

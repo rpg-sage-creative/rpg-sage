@@ -20,7 +20,7 @@ function catchBufferFetch(err: any): false {
 	if (classifyError(err).kind === "connect") {
 		Logger.package("@rsc-utils/cache-utils").warn(`PdfServer down.`);
 	}else {
-		Logger.package("@rsc-utils/cache-utils").error(`PdfServer error:`, err);
+		Logger.package("@rsc-utils/cache-utils").error({ err }, `PdfServer error:`);
 	}
 	return false;
 }
