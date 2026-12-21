@@ -31,7 +31,7 @@ overrides:
   "typescript": "^7"
   "vitest": "^4"
 
-  "@rsc-tools/dev-scripts": "./tools/@rsc-tools/dev-scripts"
+  "@rsc-tools/dev": "./tools/@rsc-tools/dev"
 
   "@rsc-chat/discord-utils": "./packages/@rsc-chat/discord-utils"
 

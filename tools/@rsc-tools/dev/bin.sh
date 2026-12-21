@@ -26,9 +26,9 @@ elif [ "$WHICH" == "write-env-json" ]; then
 	node "$JS_PATH/writeEnvJson.js" "$@"
 
 else
-	echo "dev-scripts usage:"
-	echo "    pnpm dev-scripts create-indexes"
-	echo "    pnpm dev-scripts create-test-todos"
-	echo "    pnpm dev-scripts deploy"
-	echo "    pnpm dev-scripts write-env-json"
+	echo "dev usage:"
+	echo "    pnpm dev create-indexes"
+	echo "    pnpm dev create-test-todos"
+	echo "    pnpm dev deploy"
+	echo "    pnpm dev write-env-json"
 fi

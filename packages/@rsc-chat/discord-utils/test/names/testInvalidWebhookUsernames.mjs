@@ -1,4 +1,4 @@
-import { toLiteral } from "@rsc-tools/dev-scripts";
+import { toLiteral } from "@rsc-tools/dev";
 import { captureProcessExit } from "@rsc-utils/logger-utils";
 import { Client, IntentsBitField } from "discord.js";
 import { readFileSync } from "fs";

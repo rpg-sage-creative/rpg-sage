@@ -6,7 +6,7 @@
 	"main": "build/index.js",
 	"type": "module",
 	"devDependencies": {
-		"@rsc-tools/dev-scripts": "workspace:",
+		"@rsc-tools/dev": "workspace:",
 		"@types/node": "^24.12.2",
 		"typescript": "^7.0.2",
 		"vitest": "^4.1.11"
@@ -16,6 +16,6 @@
 		"csv-parser": "^3.2.0"
 	},
 	"scripts": {
-		"build::create-indexes": "[ -d './src' ] && pnpm dev-scripts create-indexes"
+		"build::create-indexes": "[ -d './src' ] && pnpm dev create-indexes"
 	}
 }

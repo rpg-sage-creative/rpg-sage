@@ -1,10 +1,10 @@
-# rpg-sage-creative/dev-scripts
+# rpg-sage-creative/dev
 
 This repo is merely a reusable collection of the various util/ci/cd scripts used by all RPG Sage Creative repos.
 
 ## Entry Point
 
-As of v1.3.0, `pnpm` (not `npm`) is the assumed package manager and all scripts should be called via `pnpm dev-scripts SCRIPT`.
+As of v1.3.0, `pnpm` (not `npm`) is the assumed package manager and all scripts should be called via `pnpm dev SCRIPT`.
 
 ## mjs
 
@@ -22,7 +22,7 @@ This script creates an `index.ts` file in every folder under `src` *not* named `
 The created `index.ts` file includes an `export * from ...` line for each ts file in the folder and every child folder *not* named `internal`.
 
 > **v1.3.0 Note:**
-> Index files should be created using `pnpm dev-scripts create-indexes`.
+> Index files should be created using `pnpm dev create-indexes`.
 
 ### mjs/testJs.mjs
 
@@ -30,13 +30,13 @@ This script scans the `src` folder for any `.ts` file that doesn't have a corres
 For each missing test file, one is created with a `test.todo("FILENAME")` so that Vitest can pick it up.
 
 > **v1.6.1 Note:**
-> Test files should be created using `pnpm dev-scripts create-test-todos`.
+> Test files should be created using `pnpm dev create-test-todos`.
 
 ## sh
 
 ### bin.sh
 
-This script is exposed such that all scripts can be called using `pnpm dev-scripts SCRIPT`.
+This script is exposed such that all scripts can be called using `pnpm dev SCRIPT`.
 
 ### build.sh
 
@@ -58,7 +58,7 @@ Checks for files that need to be checked in or pushed.
 Creates a release branch, bumps version number, then merges it to main and back to develop.
 
 > **v1.3.0 Note:**
-> Releases should be created using `pnpm dev-scripts release TYPE`.
+> Releases should be created using `pnpm dev release TYPE`.
 > See recommended "scripts" section.
 
 ## Recommended Scripts
@@ -81,7 +81,7 @@ The following represents a great starting point for the "scripts" section of you
 		"prebuild": "pnpm scrubIfMissing && pnpm run '/^build::.*/'",
 		"build::clean-build-folder": "rm -rf build",
 		"build::clean-build-info": "rm -f *.tsbuildinfo",
-		"build::create-indexes": "[ -d './src' ] && pnpm dev-scripts create-indexes",
+		"build::create-indexes": "[ -d './src' ] && pnpm dev create-indexes",
 		"build": "[ -f './tsconfig.json' ] && tsc -b --force tsconfig.json",
 
 		"buildIfMissing": "[ -d './build' ] || pnpm build",
@@ -99,8 +99,8 @@ The following represents a great starting point for the "scripts" section of you
 		"pretest:one-ts": "pnpm pretest",
 		"test:one-ts": "pnpm pretest && pnpm vitest --run --globals",
 
-		"release": "pnpm dev-scripts create-release",
+		"release": "pnpm dev create-release",
 
-		"refresh-tags": "pnpm dev-scripts refresh-tags"
+		"refresh-tags": "pnpm dev refresh-tags"
 	},
 ```

@@ -1,5 +1,5 @@
 {
-	"name": "@rsc-tools/dev-scripts",
+	"name": "@rsc-tools/dev",
 	"version": "1.6.1",
 	"description": "Scripts used by RSC repos to manage repositories.",
 	"license": "LGPL-3.0-or-later",

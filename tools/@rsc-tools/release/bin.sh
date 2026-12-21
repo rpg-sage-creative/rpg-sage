@@ -16,7 +16,7 @@ done
 # ensure release type and branch args exist
 if [ -z "$TYPE" ]; then
 	echo "Error: Invalid release type '$TYPE'"
-	echo "pnpm dev-scripts release major|minor|patch"
+	echo "pnpm dev release major|minor|patch"
 	exit 1
 fi
 
@@ -90,7 +90,7 @@ git restore package.json
 
 if [ $(git tag -l "$RELEASE_TAG") ]; then
 	echo "Release already exists!"
-	echo "Try: pnpm dev-scripts refresh-tags"
+	echo "Try: pnpm dev refresh-tags"
 	exit 1
 fi
 
