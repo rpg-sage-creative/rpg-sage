@@ -175,7 +175,7 @@
 
 		// not referenced here:
 		// @rsc-tools/dev is built separately via the build-tools script (bootstraps this build)
-		// tools/@rsc-tools/dynamic-test and tools/@rsc-tools/release have no tsconfig.json
+		// tools/@rsc-tools/test and tools/@rsc-tools/release have no tsconfig.json
 		// packages/@rsc-chat/chat-utils is an empty directory (no package.json or src)
 	]
 }

@@ -34,9 +34,9 @@
 			}
 		},
 		{
-			"label": "dynamic-test.test.js",
+			"label": "dynamic-test: test.js",
 			"command": "pnpm",
-			"args": ["dynamic-test", "${file}"],
+			"args": ["run", "test", "${file}"],
 			"type": "shell",
 			"group": {
 				"kind": "test",
@@ -52,9 +52,9 @@
 			}
 		},
 		{
-			"label": "dynamic-test.test.ts",
+			"label": "dynamic-test: test.ts",
 			"command": "pnpm",
-			"args": ["dynamic-test", "${file}"],
+			"args": ["run", "test", "${file}"],
 			"type": "shell",
 			"group": {
 				"kind": "test",
@@ -72,7 +72,7 @@
 		{
 			"label": "dynamic-test",
 			"command": "pnpm",
-			"args": [ "dynamic-test", "${file}"],
+			"args": [ "run", "test", "${file}"],
 			"type": "shell",
 			"group": {
 				"kind": "test",
@@ -88,7 +88,7 @@
 			}
 		},
 		{
-			"label": "dynamic-test-package",
+			"label": "dynamic-test: package",
 			"command": "[ ! -f \"${fileDirname}/tsconfig.json\" ] || pnpm exec tsc -b \"${fileDirname}/tsconfig.json\" && pnpm scrub::logs && pnpm vitest --run --globals \"${fileDirname}\" codeName=dev",
 			"type": "shell",
 			"group": {
