@@ -65,16 +65,6 @@
 		"vitest": "^4.1.10"
 	},
 	"dependencies": {},
-	"exifreader": {
-		"include": {
-			"file": true,
-			"gif": true,
-			"jpeg": true,
-			"png": true,
-			"png_file": true,
-			"webp": true
-		}
-	},
 	"scripts": {
 		"scrub": "pnpm run '/^scrub::.*/'",
 		"scrub::node_modules": "rm -rf node_modules packages/*/*/node_modules || true",

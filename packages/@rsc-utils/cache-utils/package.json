@@ -24,16 +24,6 @@
 		"exifreader": "^4.36.2",
 		"pdf2json": "^4.0.2"
 	},
-	"exifreader": {
-		"include": {
-			"file": true,
-			"gif": true,
-			"jpeg": true,
-			"png": true,
-			"png_file": true,
-			"webp": true
-		}
-	},
 	"scripts": {
 		"build::create-indexes": "[ -d './src' ] && pnpm dev create-indexes"
 	}

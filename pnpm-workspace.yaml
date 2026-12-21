@@ -8,10 +8,7 @@ packages:
   - 'tools/@rsc-tools/*'
 
 allowBuilds:
-  '@parcel/watcher': true
-  exifreader: true
-  unrs-resolver: true
-  zlib-sync: true
+  exifreader: set this to true or false
 
 blockExoticSubdeps: false
 
@@ -74,29 +71,3 @@ overrides:
   "@rsc-utils/type-utils": "./packages/@rsc-utils/type-utils"
   "@rsc-utils/url-utils": "./packages/@rsc-utils/url-utils"
   "@rsc-utils/whitespace-string-utils": "./packages/@rsc-utils/whitespace-string-utils"
-
-# catalog:
-#   "@aws-sdk/client-dynamodb": "^3.1053.0"
-#   "@aws-sdk/client-sns": "^3.1053.0"
-#   "@discordjs/builders": "^1.13.1"
-#   "@discordjs/rest": "^2.6.0"
-#   "@napi-rs/canvas": "^0.1.88"
-#   "@rsc-sage/data": "./packages/data-layer"
-#   "@rsc-sage/env": "./packages/sage-env"
-#   "@rsc-sage/localization": "./packages/sage-localization"
-#   "@rsc-utils/game-utils": "./packages/game-utils"
-#   "@rsc-utils/map-utils": "./packages/map-utils"
-#   "@types/follow-redirects": "^1.14.4"
-#   "@types/jest": "^30.0.0"
-#   "@types/node": "^24.12.0"
-#   "discord-api-types": "^0.38.41"
-#   "discord.js": "^14.26.2"
-#   "csv-parser": "^3.2.0"
-#   "emoji-regex-xs": "^2.0.1"
-#   "exifreader": "^4.36.2"
-#   "follow-redirects": "^1.15.11"
-#   "jest": "^30.2.0"
-#   "pdf2json": "^4.0.2"
-#   "regex": "^6.1.0"
-#   "typescript": "^5.9.3"
-#   "zlib-sync": "^0.1.10"
