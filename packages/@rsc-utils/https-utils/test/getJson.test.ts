@@ -1,6 +1,6 @@
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
-import { tagLiterals } from "@rsc-tools/dev-scripts";
+import { tagLiterals } from "@rsc-tools/dev";
 import { describe, expect, test } from "vitest";
 import { getJson } from "../build/index.js";
 

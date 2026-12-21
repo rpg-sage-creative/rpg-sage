@@ -1,7 +1,7 @@
 import { mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { toLiteral } from "@rsc-tools/dev-scripts";
+import { toLiteral } from "@rsc-tools/dev";
 import { Logger } from "@rsc-utils/logger-utils";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { ImageCacher } from "../../build/index.js";

@@ -1,5 +1,5 @@
 import { DynamoDB } from "@aws-sdk/client-dynamodb";
-import { tagLiterals } from "@rsc-tools/dev-scripts";
+import { tagLiterals } from "@rsc-tools/dev";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { DdbRepo, type DdbTable } from "../../build/index.js";
 import { getJsonObjects } from "./data.js";

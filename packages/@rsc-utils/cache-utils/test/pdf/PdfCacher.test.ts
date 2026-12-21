@@ -4,7 +4,7 @@ import type { AddressInfo } from "node:net";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
-import { tagLiterals } from "@rsc-tools/dev-scripts";
+import { tagLiterals } from "@rsc-tools/dev";
 import { getJson } from "@rsc-utils/https-utils";
 import { Logger, error } from "@rsc-utils/logger-utils";
 import { afterAll, afterEach, beforeAll, describe, expect, test } from "vitest";

@@ -1,4 +1,4 @@
-import { tagLiterals } from "@rsc-tools/dev-scripts";
+import { tagLiterals } from "@rsc-tools/dev";
 import { ProgressTracker } from "@rsc-utils/progress-utils";
 import { existsSync, rmSync, statSync } from "fs";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";

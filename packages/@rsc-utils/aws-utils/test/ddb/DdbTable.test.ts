@@ -1,4 +1,4 @@
-import { tagLiterals } from "@rsc-tools/dev-scripts";
+import { tagLiterals } from "@rsc-tools/dev";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { DdbRepo, DdbTable, type RepoId } from "../../build/index.js";
 import { getJsonObjects } from "./data.js";

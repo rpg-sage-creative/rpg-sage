@@ -1,4 +1,4 @@
-import { toLiteral } from "@rsc-tools/dev-scripts";
+import { toLiteral } from "@rsc-tools/dev";
 import { Snowflake } from "@rsc-utils/id-utils";
 import { captureProcessExit } from "@rsc-utils/logger-utils";
 import { Client, IntentsBitField, Message, User } from "discord.js";

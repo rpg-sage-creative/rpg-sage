@@ -1,4 +1,4 @@
-import { tagLiterals } from "@rsc-tools/dev-scripts";
+import { tagLiterals } from "@rsc-tools/dev";
 import { describe, expect, test } from "vitest";
 import { getText } from "../build/index.js";
 

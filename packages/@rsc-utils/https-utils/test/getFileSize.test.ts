@@ -1,4 +1,4 @@
-import { toLiteral } from "@rsc-tools/dev-scripts";
+import { toLiteral } from "@rsc-tools/dev";
 import { describe, expect, test } from "vitest";
 import { getFileSize } from "../build/index.js";
 

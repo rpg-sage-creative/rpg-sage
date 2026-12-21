@@ -1,4 +1,4 @@
-import { toLiteral } from "@rsc-tools/dev-scripts";
+import { toLiteral } from "@rsc-tools/dev";
 import { embedLength } from "discord.js";
 import { describe, expect, test } from "vitest";
 import { getEmbedLength } from "../../build/index.js";
