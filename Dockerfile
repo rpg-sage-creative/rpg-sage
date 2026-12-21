@@ -65,6 +65,9 @@ RUN cd /rpg-sage/bot/docker/source && pnpm build:fresh
 # return to root to finish
 USER root
 
+# allow root (container default user for sshd) to run git in the ec2-user-owned repo
+RUN git config --system --add safe.directory /rpg-sage/bot/docker/source
+
 # SSH port (optional, change if needed)
 EXPOSE 22
 
