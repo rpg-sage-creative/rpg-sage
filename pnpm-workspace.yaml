@@ -8,7 +8,7 @@ packages:
   - 'tools/@rsc-tools/*'
 
 allowBuilds:
-  exifreader: set this to true or false
+  exifreader: false
 
 blockExoticSubdeps: false
 
