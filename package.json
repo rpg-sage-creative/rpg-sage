@@ -95,7 +95,7 @@
 		"test": "pnpm build && pnpm vitest --run --globals -- codeName=dev",
 		"test:nobuild": "pnpm pretest && pnpm vitest --run --globals -- codeName=dev",
 		"typecheck::tests": "tsc --ignoreConfig --noEmit --strict --skipLibCheck --target esnext --module nodenext --moduleResolution nodenext $(find packages tools -path '*/test/*' -name '*.test.ts' -not -path '*/node_modules/*')",
-		"typecheck::package": "/bin/bash scripts/typecheck-package.sh",
+		"typecheck::package": "/bin/bash tools/@rsc-tools/test/bin.sh typecheck",
 		"refresh-tags": "git tag -l | xargs git tag -d; git fetch --tags",
 		"deploy:dev": "pnpm dev deploy dev",
 		"deploy:docker": "pnpm dev deploy docker",
