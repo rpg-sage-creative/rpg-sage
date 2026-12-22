@@ -50,10 +50,10 @@
 	"publishConfig": {
 		"@rpg-sage-creative:registry": "https://npm.pkg.github.com"
 	},
-	"-packageManager": "pnpm@10.29.1",
+	"packageManager": "pnpm@12.30.1",
 	"engines": {
 		"node": ">=24",
-		"pnpm": ">=10"
+		"pnpm": "^12.30.1"
 	},
 	"devDependencies": {
 		"@rsc-tools/dev": "link:tools/@rsc-tools/dev",
