@@ -1,12 +1,12 @@
 import { isDefined, type Awaitable } from "@rsc-utils/type-utils";
-import { filterFiles } from "./filterFiles.js";
+import { filterFiles, type FilterFilesOptions } from "./filterFiles.js";
 import { readJson } from "./readJson.js";
 
 type ContentFilterFn<T> = (json: T) => Awaitable<boolean>;
 type DirFilterFn = (dirName: string, dirPath: string) => Awaitable<boolean>;
 type FileFilterFn = (fileName: string, filePath: string) => Awaitable<boolean>;
 
-type Options<T> = {
+export type FindJsonFileOptions<T> = {
 	contentFilter: ContentFilterFn<T>;
 	dirFilter?: DirFilterFn;
 	fileExt?: string;
@@ -18,18 +18,16 @@ type Options<T> = {
  * Returns the first json that matches the given contentFilter.
  * This uses filterFiles to narrow down the files before opening them.
  */
-export async function findJsonFile<T>(path: string, options: Options<T>): Promise<T | undefined> {
-	// if no file extension/filter was given, this will ensure the files end with .json
-	if (!options.fileExt && !options.fileFilter) {
-		options.fileExt = "json";
-	}
+export async function findJsonFile<T>(path: string, options: FindJsonFileOptions<T>): Promise<T | undefined> {
 
-	const files = await filterFiles(path, options as { fileExt:string; });
+	// if no file extension/filter was given, this will ensure the files end with .json
+	const fileExt = options.fileExt ?? (!options.fileFilter ? "json" : undefined);
+	const files = await filterFiles(path, { ...options, fileExt } as FilterFilesOptions);
 	if (files.length === 0) return undefined;
 
 	// if no content filter was given, this will still ensure the object is defined
 	const contentFilter = options.contentFilter
-		? async (json: T) => isDefined(json) ? options.contentFilter!(json) : false
+		? async (json: T) => isDefined(json) ? options.contentFilter(json) : false
 		: isDefined;
 
 	for (const file of files) {

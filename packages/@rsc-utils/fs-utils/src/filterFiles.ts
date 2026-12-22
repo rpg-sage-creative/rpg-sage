@@ -25,10 +25,10 @@ type FileOptions = {
 	fileFilter: FileFilterFn;
 };
 
-type Options = DirOptions & FileOptions;
+export type FilterFilesOptions = DirOptions & FileOptions;
 
 /** Combines given fileExt and fileFilter or simply returns createExtFilter("json") */
-function createFileFilter(options: Options): FileFilterFn {
+function createFileFilter(options: FilterFilesOptions): FileFilterFn {
 	if (options) {
 		const { fileExt, fileFilter } = options;
 		if (fileExt) {
@@ -45,14 +45,18 @@ function createFileFilter(options: Options): FileFilterFn {
 	throw Error("filterFiles must be given a fileExt or fileFilter");
 }
 
+const alwaysTrue: DirFilterFn = () => true;
+
 /**
  * Lists all the file paths that exist in the given path (optionally recursively) with that match the given extension and/or filter.
  * @returns Array of file paths (not just file names).
  */
-export async function filterFiles(path: string, options: Options): Promise<string[]> {
+export async function filterFiles(path: string, options: FilterFilesOptions): Promise<string[]> {
 	const output: string[] = [];
 
-	const filter = createFileFilter(options);
+	const fileFilter = createFileFilter(options);
+	const dirFilter = options.dirFilter ?? alwaysTrue;
+	const recursive = options.recursive === true;
 
 	const files = await listFiles(path).catch(() => []);
 	for (const fileName of files) {
@@ -61,24 +65,16 @@ export async function filterFiles(path: string, options: Options): Promise<strin
 		// check to see if this is a directory
 		if (await isDir(filePath)) {
 
-			// only process it if recursive
-			if (options.recursive) {
-
-				// process if no dirFilter or if dirFilter returns truthy
-				const shouldProcess = !options.dirFilter
-					|| await options.dirFilter(fileName, filePath);
-
-				if (shouldProcess) {
-					const children = await filterFiles(filePath, options);
-					for (const child of children) {
-						output.push(child);
-					}
+			// only process it if recursive and the dirFilter allows
+			if (recursive && await dirFilter(fileName, filePath)) {
+				const children = await filterFiles(filePath, options);
+				for (const child of children) {
+					output.push(child);
 				}
-
 			}
 
 		// run this file through the filter
-		}else if (await filter(fileName, filePath)) {
+		}else if (await fileFilter(fileName, filePath)) {
 			output.push(filePath);
 
 		}
