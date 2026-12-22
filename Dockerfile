@@ -12,13 +12,13 @@ RUN yum install -y vim
 # some build scripts use "find"
 RUN yum install -y findutils
 
-# Install SSH server
-RUN yum install -y openssh-server
+# Install SSH server (sudo lets ec2-user run the post-deploy ownership self-heal)
+RUN yum install -y openssh-server sudo
 RUN ssh-keygen -t rsa -f /etc/ssh/ssh_host_rsa_key
 
 # install node/npm/pnpm and pm2
 RUN curl -fsSL https://rpm.nodesource.com/setup_24.x | bash - && yum install -y nodejs
-RUN npm install -g pnpm pm2
+RUN npm install -g pnpm@12.30.1 pm2
 
 # ensure rpg-sage folder exists
 RUN mkdir /rpg-sage
@@ -68,8 +68,19 @@ USER root
 # allow root (container default user for sshd) to run git in the ec2-user-owned repo
 RUN git config --system --add safe.directory /rpg-sage/bot/docker/source
 
+# let ec2-user repair ownership of the deploy tree without a password, so
+# post-deploy can self-heal files a stray root exec left behind
+RUN echo "ec2-user ALL=(root) NOPASSWD: /bin/chown" > /etc/sudoers.d/ec2-user-chown && chmod 440 /etc/sudoers.d/ec2-user-chown
+
+# entrypoint restores ec2-user ownership of the deploy tree on container start,
+# so a stray root exec can't wedge deploys after a restart. Generated inline so
+# the script lives only in the image, not in git. The post-deploy self-heal
+# (sudo chown) covers pollution mid-run; this covers leftovers from before a restart.
+RUN printf '%s\n' '#!/bin/sh' 'chown -R ec2-user /rpg-sage/bot' 'exec "$@"' > /entrypoint.sh && chmod +x /entrypoint.sh
+
 # SSH port (optional, change if needed)
 EXPOSE 22
 
 # Start SSH service
+ENTRYPOINT ["/entrypoint.sh"]
 CMD ["/usr/sbin/sshd", "-D"]
