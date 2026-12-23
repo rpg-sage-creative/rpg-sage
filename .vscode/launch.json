@@ -8,8 +8,8 @@
 			"type": "node",
 			"request": "launch",
 			"name": "Launch Program",
-			"program": "${workspaceFolder}/build/bot.mjs",
-			"args": ["codeName=dev","--getFromEnvJson"],
+			"program": "${workspaceFolder}/@rsc-apps/bot/build/app.js",
+			"args": ["codeName=dev", "dataRoot=./docker-volumes/rpg-sage-mono"],
 			"outFiles": [
 				"${workspaceFolder}/**/*.js"
 			],

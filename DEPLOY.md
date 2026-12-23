@@ -1,60 +1,72 @@
 # Steps to Deploy
 
-Ensure no existing tmp dir
-<br>
-`rm -rf /home/ec2-user/legacy/dev-tmp`
+RPG Sage is hosted in AWS.
+Stable, Beta, and Dev currently share an AWS EC2.
+Dev is rarely running in AWS, as it is mostly used locally for testing and debugging.
+After heavy changes I will deploy and run Dev in AWS as a smoketest before cutting a release for Beta.
+The Map server is running in a separate instance adjacent to the Bot instance.
+Docker is used as an additional smoke test to ensure that the code runs in an amazon linux container identical to the live one; i only ever run the Dev bot in Docker.
 
-Clone repo into tmp dir
-<br>
-`git clone -b BRANCH_NAME --single-branch git@github.com:rpg-sage-creative/rpg-sage.git /home/ec2-user/legacy/dev-tmp`
+# PM2 Deploy
 
-Choose tmp dir
-<br>
-`cd /home/ec2-user/legacy/dev-tmp`
 
-Load node modules
-<br>
-`pnpm install`
+## Docker
 
-Build repo
-<br>
-`pnpm build`
 
-Delete bot from pm2
-<br>
-`pm2 desc sage-bot-dev >/dev/null && pm2 delete sage-bot-dev`
+### Container
 
-Delete maps from pm2
-<br>
-`pm2 desc sage-map-stable >/dev/null && pm2 delete sage-map-stable`
+If you want a fresh container:
+```
+docker compose down
+docker compose up -d
+pm2 deploy ecosystem.config.cjs docker setup
+```
 
-Choose root dir
-<br>
-`cd /home/ec2-user/legacy`
+As a PNPM package script:
+```
+pnpm docker:setup
+```
 
-Rename existing dir
-<br>
-`mv /home/ec2-user/legacy/dev /home/ec2-user/legacy/dev-2024-01-01-1234`
+If your image is old (or you just want a fresh one):
+```
+docker compose down
+docker image rm rpg-sage-mono
+docker compose up -d
+pm2 deploy ecosystem.config.cjs docker setup
+```
 
-Rename tmp dir
-<br/>
-`mv /home/ec2-user/legacy/dev-tmp /home/ec2-user/legacy/dev`
+As a PNPM package script:
+```
+pnpm docker:setup::fresh
+```
 
-Choose bot dir
-<br>
-`cd /home/ec2-user/legacy/dev`
 
-Start apps in pm2
-<br>
-`pm2 start bot.config.cjs --env dev --only sage-bot`
-<br>
-`pm2 start bot.config.cjs --env beta --only sage-bot`
-<br>
-`pm2 start bot.config.cjs --env stable`
+### Deploy
 
-Update pm2
-<br>
-`pm2 save`
+If your container is already setup, you can simply redo the docker setup step.
 
-# Get a Single Branch
-`git clone -b release/vX.Y.Z --single-branch git@github.com:rpg-sage-creative/rpg-sage.git rpg-sage-vX.Y.Z`
+Use PM2 Deploy:
+```
+pm2 deploy ecosystem.config.cjs docker setup
+```
+
+As a PNPM package script:
+```
+pnpm deploy:docker
+```
+
+
+### Start / Stop
+
+Two PNPM package scripts are available to simplify the start/stop steps.
+The start script includes the deploy step to make sure the code is latest.
+
+```
+pnpm docker:start
+pnpm docker:stop
+```
+
+
+## AWS
+
+@TODO

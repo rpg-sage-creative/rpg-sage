@@ -25,9 +25,14 @@ const services = {
 
 /*
 	By default, maps and pdfs are processed in Sage's primary thread.
-	We can run them in separate processes using pm2 and services.config.cjs.
+
 	The --spawnServices flag tells Sage to run those services as child processes of Sage to simplify starting/stopping for testing.
-	They are now spawned as child processes, making them behave closer to stable (where they are completely separate apps).
+	When spawned as child processes, they behave closer to stable (where they are completely separate apps).
+
+	We can start everything up using different pm2 commands via package scripts:
+	- "start" starts only the bot and all services are processed in the bot's process
+	- "start:all" starts the bot and the services in their own pm2 processes
+	- "start:all:spawn" starts only the bot via pm2 and it forks the process to spawn the services
 */
 const spawnServices = process.argv.includes("--spawnServices");
 const MaxServiceRestarts = 3; // a service child process that dies is restarted up to this many times

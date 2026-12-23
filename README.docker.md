@@ -18,7 +18,8 @@ Hopefully, this will be cleaned up and formalized so that others can read it eas
 The following is a quick way to remove a running container and delete the image before starting a fresh build.
 
 ```
-docker compose down; docker image remove rpg-sage-mono; docker compose up -d
+docker compose down; docker image rm rpg-sage-mono; docker compose up -d
+pnpm docker:setup::fresh
 ```
 
 ### Quick pre-ssh
@@ -34,9 +35,11 @@ ssh -i '~/.ssh/rpg-sage-stable.pem' -p 2222 ec2-user@127.0.0.1
 ### Deployment Setup
 
 PM2 has a "setup" step that prepares the destination deployment folder.
+It includes a docker:presetup that tears down the instance and rebuilds it.
 
 ```
-pm2 deploy bot.config.cjs docker setup
+pnpm docker:presetup
+pnpm docker:setup
 ```
 
 ### Deployment
@@ -44,13 +47,13 @@ pm2 deploy bot.config.cjs docker setup
 This step pushes latest commit for the branch to the target.
 
 ```
-pm2 deploy bot.config.cjs docker
+pnpm deploy:docker
 ```
 
 If you have unchecked changes locally, regardless of what branch is being deployed, you might need to force it.
 
 ```
-pm2 deploy bot.config.cjs docker --force
+?
 ```
 
 ### Restart After Reboot
