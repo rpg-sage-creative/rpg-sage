@@ -26,12 +26,20 @@ describe("serverHandler", () => {
 		expect(result.statusCode).toBe(200);
 	});
 
-	test("QUIRK: malformed json rejects with SyntaxError instead of a 500 response", async() => {
-		await expect(serverHandler(Buffer.from("{bad") as any)).rejects.toThrow(SyntaxError);
+	test("malformed json yields a 500 data-error envelope", async() => {
+		const result = await serverHandler(Buffer.from("{bad") as any);
+		expect(result.statusCode).toBe(500);
+		const body = result.body as any;
+		expect(body.dataError).toBe(true);
+		expect(body.error).toMatch(/payload could not be parsed/);
 	});
 
-	test("QUIRK: a null mapData crashes with TypeError; the 500 branch is dead code", async() => {
-		await expect(serverHandler({mapData:null, mimeType:"image/png"} as any)).rejects.toThrow(/reading 'background'/);
+	test("a null mapData yields a 500 data-error envelope naming the failure", async() => {
+		const result = await serverHandler({mapData:null, mimeType:"image/png"} as any);
+		expect(result.statusCode).toBe(500);
+		const body = result.body as any;
+		expect(body.dataError).toBe(true);
+		expect(body.error).toMatch(/background/);
 	});
 
 	test("the render response is echoed in the body", async() => {

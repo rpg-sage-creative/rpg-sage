@@ -1,5 +1,6 @@
 import { createCanvas } from "@napi-rs/canvas";
 import { getJson } from "@rsc-utils/https-utils";
+import { createServer, type AddressInfo } from "node:http";
 import { beforeEach, describe, expect, test } from "vitest";
 import { RenderableMap } from "../build/index.js";
 import type { GameMapData, MapRenderResponse } from "../build/index.js";
@@ -177,9 +178,16 @@ describe("RenderableMap.render", () => {
 		expect(Buffer.isBuffer(buffer)).toBe(true); // classifyError sees the connect failure, so the cascade renders in-process
 	});
 
-	test("QUIRK: a malformed endpoint is not a connection failure, so the response becomes null", async() => {
-		RenderableMap.setEndpoint("not-a-url");
-		expect(await new GoodMap().render()).toBeNull();
+	test("a hostname that does not resolve falls back to local rendering", async() => {
+		RenderableMap.setEndpoint("http://sage-map-does-not-exist.invalid:3999");
+		const buffer = await new GoodMap().render("image/png");
+		expect(Buffer.isBuffer(buffer)).toBe(true); // classifyError sees the dns failure, so the cascade renders in-process
+	});
+
+	test("an unsupported-protocol endpoint falls back to local rendering", async() => {
+		RenderableMap.setEndpoint("ftp://localhost:1");
+		const buffer = await new GoodMap().render("image/png");
+		expect(Buffer.isBuffer(buffer)).toBe(true); // any transport failure falls back, so the cascade renders in-process
 	});
 
 	test("renderWithResponse carries the full response through", async() => {
@@ -194,11 +202,37 @@ describe("RenderableMap.render", () => {
 		expect(typeof response.base64).toBe("string");
 	});
 
-	test("QUIRK: a server-side render failure is indistinguishable from an empty map", async() => {
-		RenderableMap.setEndpoint("not-a-url");
-		const result = await new GoodMap().renderWithResponse();
-		expect(result.response).toEqual({base64:undefined, invalidImages:[], invalidImageUrls:[], mapData:result.mapData, mimeType:"image/webp"});
-		expect(result.buffer).toBeUndefined();
+	test("a server-side data-error envelope surfaces as a throw", async() => {
+		const server = createServer((req, res) => {
+			res.writeHead(500, { "Content-Type":"application/json" });
+			res.end(JSON.stringify({ error:"Error rendering map!", dataError:true }));
+		});
+		await new Promise<void>(resolve => server.listen(0, resolve));
+		const port = (server.address() as AddressInfo).port;
+		try {
+			RenderableMap.setEndpoint(`http://localhost:${port}`);
+			await expect(new GoodMap().render()).rejects.toThrow("Error rendering map!");
+		}finally {
+			server.close();
+			server.closeAllConnections();
+		}
+	});
+
+	test("a server error without dataError falls back to local rendering", async() => {
+		const server = createServer((req, res) => {
+			res.writeHead(500, { "Content-Type":"application/json" });
+			res.end(JSON.stringify({ error:"Unknown Error" }));
+		});
+		await new Promise<void>(resolve => server.listen(0, resolve));
+		const port = (server.address() as AddressInfo).port;
+		try {
+			RenderableMap.setEndpoint(`http://localhost:${port}`);
+			const buffer = await new GoodMap().render("image/png");
+			expect(Buffer.isBuffer(buffer)).toBe(true); // a non-data server error retries in-process, where it may still succeed
+		}finally {
+			server.close();
+			server.closeAllConnections();
+		}
 	});
 
 	test("render defaults the mimeType to image/webp", async() => {

@@ -113,4 +113,7 @@ export type MapRenderResponse = {
 	mimeType: MimeType;
 };
 
+/** The server-side failure envelope returned when a render fails; dataError marks failures caused by the map data itself. */
+export type MapRenderError = { error:string; dataError?:boolean };
+
 //#endregion

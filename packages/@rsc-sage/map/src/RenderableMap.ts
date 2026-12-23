@@ -3,38 +3,64 @@ import { integerError, typeError } from "@rsc-utils/error-utils";
 import { errorReturnUndefined, Logger } from "@rsc-utils/logger-utils";
 import type { Awaitable } from "@rsc-utils/type-utils";
 import { renderMap, serverHandler } from "./internal/index.js";
-import type { GameMap, GameMapBackgroundImage, GameMapData, GameMapLayer, MapRenderPayload, MapRenderResponse, MimeType } from "./types.js";
+import type { GameMap, GameMapBackgroundImage, GameMapData, GameMapLayer, MapRenderError, MapRenderPayload, MapRenderResponse, MimeType } from "./types.js";
 
 /**
  * Catches an error when using an internal server to creating image buffers.
- * Returns false if the map server is down.
- * Returns null for any other error.
+ * Always returns false so rendering falls back to this process; the error kind only selects the log level.
  */
-function catchBufferFetch(err: any): false | null {
+function catchBufferFetch(err: any): false {
 	if (classifyError(err).kind === "connect") {
 		Logger.package("@rsc-sage/map").warn(`MapServer down.`);
-		return false;
 	}else {
 		Logger.package("@rsc-sage/map").error({ err }, `MapServer error:`);
-		return null;
 	}
+	return false;
 }
 
+/**
+ * Unwraps an endpoint response body. A data-error envelope throws, because retrying the same map data
+ * in this process would fail the same way; any other error envelope falls through to false so rendering
+ * retries in this process, where it may still succeed.
+ */
+function unwrapEndpointResponse(response: MapRenderResponse | MapRenderError): MapRenderResponse | false {
+	if ("error" in response) {
+		if (response.dataError) {
+			throw new Error(response.error);
+		}
+		Logger.package("@rsc-sage/map").error({ response }, `MapServer error:`);
+		return false;
+	}
+	return response;
+}
+
+/**
+ * Renders the given map, offloading to an AppServer (or AWS Lambda) when an endpoint is set.
+ * Transport failures fall back to this process; a server-side data-error envelope surfaces as a throw,
+ * so callers see the same errors whether or not the work was offloaded. Other server errors also fall
+ * back to this process, since a retry here may still succeed.
+ */
 async function renderMapData(mapData: GameMapData, mimeType: MimeType = "image/webp"): Promise<MapRenderResponse> {
 	const payload: MapRenderPayload = { mapData, mimeType };
-	let response: MapRenderResponse | false | null = false;
+	let response: MapRenderResponse | false = false;
 
 	const awsEndpoint = RenderableMap.awsEndpointUrl;
 	if (awsEndpoint) {
 		Logger.package("@rsc-sage/map").trace(`Rendering Map via AWS Lambda.`);
-		response = await getJson<MapRenderResponse>(awsEndpoint, { postData:payload }).catch(catchBufferFetch);
+		const awsResponse = await getJson<MapRenderResponse | MapRenderError>(awsEndpoint, { expectedStatus:[200,500], postData:payload }).catch(catchBufferFetch);
+		if (awsResponse !== false) {
+			response = unwrapEndpointResponse(awsResponse);
+		}
 	}
 
 	if (!response) {
 		const serverEndpoint = RenderableMap.endpointUrl;
 		if (serverEndpoint) {
 			Logger.package("@rsc-sage/map").trace(`Rendering Map via AppServer.`);
-			response = await getJson<MapRenderResponse>(serverEndpoint, { postData:payload }).catch(catchBufferFetch);
+			const serverResponse = await getJson<MapRenderResponse | MapRenderError>(serverEndpoint, { expectedStatus:[200,500], postData:payload }).catch(catchBufferFetch);
+			if (serverResponse !== false) {
+				response = unwrapEndpointResponse(serverResponse);
+			}
 		}
 	}
 
@@ -43,21 +69,10 @@ async function renderMapData(mapData: GameMapData, mimeType: MimeType = "image/w
 		response = await renderMap(mapData, mimeType);
 	}
 
-	// we have a response, let's use it
-	if (response !== null) {
-		/** @todo do something about these bad images */
-		Logger.package("@rsc-sage/map").trace({ invalidImageUrls:response.invalidImageUrls }, `${response.invalidImageUrls.length ?? 0} invalidImageUrls`);
-		Logger.package("@rsc-sage/map").trace({ invalidImages:response.invalidImages }, `${response.invalidImages.length ?? 0} invalidImages`);
-		return response;
-	}
-
-	return {
-		base64: undefined,
-		invalidImages: [],
-		invalidImageUrls: [],
-		mapData: mapData,
-		mimeType: mimeType
-	};
+	/** @todo do something about these bad images */
+	Logger.package("@rsc-sage/map").trace({ invalidImageUrls:response.invalidImageUrls }, `${response.invalidImageUrls.length ?? 0} invalidImageUrls`);
+	Logger.package("@rsc-sage/map").trace({ invalidImages:response.invalidImages }, `${response.invalidImages.length ?? 0} invalidImages`);
+	return response;
 }
 
 /**
