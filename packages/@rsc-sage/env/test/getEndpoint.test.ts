@@ -49,8 +49,29 @@ describe("getEndpoint", () => {
 		expect(getEndpoint("host")).toStrictEqual({ secure:undefined, hostname:"127.0.0.1", port:undefined, region:undefined, valid:false });
 	});
 
-	test(`QUIRK: a non-matching hostname is rejected by the validator — \`badHostname="example.com"\` yields hostname:undefined`, () => {
-		injectArg("badHostname", "example.com");
+	test(`getEndpoint("cdn") accepts a domain hostname \`cdnHostname="assets.example.com"\``, () => {
+		injectArg("cdnHostname", "assets.example.com");
+		expect(getEndpoint("cdn")).toStrictEqual({ secure:undefined, hostname:"assets.example.com", port:undefined, region:undefined, valid:false });
+	});
+
+	test(`getEndpoint("fn") accepts an AWS lambda-url hostname \`fnHostname="abc.lambda-url.us-west-2.on.aws"\``, () => {
+		injectArg("fnHostname", "abc.lambda-url.us-west-2.on.aws");
+		expect(getEndpoint("fn")).toStrictEqual({ secure:undefined, hostname:"abc.lambda-url.us-west-2.on.aws", port:undefined, region:undefined, valid:false });
+	});
+
+	test(`getEndpoint("pdf") accepts a docker-compose service-name hostname \`pdfHostname="pdf"\``, () => {
+		injectArg("pdfHostname", "pdf");
+		expect(getEndpoint("pdf")).toStrictEqual({ secure:undefined, hostname:"pdf", port:undefined, region:undefined, valid:false });
+	});
+
+	test(`getEndpoint("relay") accepts a hyphenated docker-compose service-name hostname with port, yielding valid:true`, () => {
+		injectArg("relayHostname", "pixels-relay-server");
+		injectArg("relayPort", "3003");
+		expect(getEndpoint("relay")).toStrictEqual({ secure:undefined, hostname:"pixels-relay-server", port:3003, region:undefined, valid:true });
+	});
+
+	test(`getEndpoint("bad") rejects a malformed IPv4 hostname \`badHostname="999.1.1.1"\` — octets must be 0-255`, () => {
+		injectArg("badHostname", "999.1.1.1");
 		expect(getEndpoint("bad")).toStrictEqual({ secure:undefined, hostname:undefined, port:undefined, region:undefined, valid:false });
 	});
 

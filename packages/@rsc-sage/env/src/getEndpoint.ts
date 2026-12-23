@@ -1,5 +1,6 @@
 import type { AwsRegion } from "@rsc-utils/aws-utils";
 import { parseBoolean, type Optional } from "@rsc-utils/type-utils";
+import { HostRegExp } from "@rsc-utils/url-utils";
 import { getAwsRegion } from "./getAwsRegion.js";
 import { getFromProcessSafely } from "./getFromProcess.js";
 import { getPort } from "./getPort.js";
@@ -26,19 +27,20 @@ export function getEndpoint(server: string): Partial<AppServerEndpoint> {
 		const booleanValidator = (value: Optional<EnvValidatorArg>): value is boolean | `${boolean}` => {
 			return parseBoolean(value) !== undefined;
 		};
-		const hostnameValidator = (value: Optional<EnvValidatorArg>, region?: AwsRegion): value is string => {
+		const hostnameValidator = (value: Optional<EnvValidatorArg>): value is string => {
 			const stringValue = String(value);
-			return /^\d+(\.\d+){3}$/.test(stringValue)
-				|| stringValue.includes(`.lambda-url.${region}.on.aws`)
-				|| stringValue.includes(`.${region}.compute.amazonaws.com`)
-				|| stringValue.includes("localhost");
+			// test docker hostnames
+			if (/^[a-z][a-z0-9-]*$/.test(stringValue)) return true;
+			// validate that the stringValue is an anchored HostRegExp
+			const match = HostRegExp.exec(stringValue);
+			return match?.index === 0 && match[0].length === stringValue.length;
 		};
 
 		const serverLower = server.toLowerCase();
 
 		const region = getAwsRegion(`${serverLower}Region`);
 		const secure = parseBoolean(getFromProcessSafely(booleanValidator, `${serverLower}Secure`));
-		const hostname = getFromProcessSafely<string>(value => hostnameValidator(value, region), `${serverLower}Hostname`);
+		const hostname = getFromProcessSafely<string>(hostnameValidator, `${serverLower}Hostname`);
 		const port = getPort(server, true);
 
 		const valid = hostname && port ? true : false;

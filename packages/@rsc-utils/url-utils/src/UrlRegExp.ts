@@ -84,7 +84,7 @@ const IPv6RegExp = regex("i")`
 )
 `;
 
-const HostRegExp = regex("i")`
+export const HostRegExp = regex("i")`
 (
 	# localhost first - a literal check beats every other branch
 	localhost
