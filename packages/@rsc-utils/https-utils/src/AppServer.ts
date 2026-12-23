@@ -7,6 +7,8 @@ import { fileURLToPath } from "node:url";
 import { getLogger } from "./internal/getLogger.js";
 import type { BufferHandler, BufferHandlerJsonError, BufferHandlerResponse } from "./types.js";
 
+const statusPath = "/status";
+
 /** Logs via error() and then returns a 500 error. */
 function errorReturn500(ex: any): BufferHandlerResponse<BufferHandlerJsonError> {
 	getLogger().error(ex);
@@ -155,7 +157,11 @@ export class AppServer<T> {
 		}
 		this.server = createServer((req, res) => {
 			this.verbose(req);
-			if (req.method === "POST") {
+			if ((req.method === "GET" || req.method === "HEAD") && req.url?.split("?")[0] === statusPath) {
+				const body = encodeJson({ name:this.name, port:this.port, uptime:process.uptime(), rss:process.memoryUsage().rss });
+				res.writeHead(200, { "Content-Type":"application/json", "Content-Length":Buffer.byteLength(body) });
+				res.end(req.method === "HEAD" ? undefined : body);
+			}else if (req.method === "POST") {
 				const chunks: Buffer[] = [];
 				req.on("data", (chunk: Buffer) => {
 					this.verbose(req, `on("data")`);

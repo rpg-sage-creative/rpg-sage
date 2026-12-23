@@ -109,6 +109,36 @@ describe("https", () => {
 				await expect(res.json()).resolves.toEqual({ error:"Method not allowed!" });
 			});
 
+			test(`GET /status returns 200 with name, uptime and rss`, async () => {
+				const app = new AppServer<any>("T", { bufferHandler:jsonHandler });
+				const port = await serve(app);
+
+				const res = await fetch(`http://127.0.0.1:${port}/status`);
+				expect(res.status).toBe(200);
+				expect(res.headers.get("content-type")).toContain("application/json");
+				const body = await res.json();
+				expect(body.name).toBe("T");
+				expect(typeof body.uptime).toBe("number");
+				expect(body.rss).toBeGreaterThan(0);
+			});
+
+			test(`GET /status ignores query strings`, async () => {
+				const app = new AppServer<any>("T", { bufferHandler:jsonHandler });
+				const port = await serve(app);
+
+				const res = await fetch(`http://127.0.0.1:${port}/status?check=1`);
+				expect(res.status).toBe(200);
+			});
+
+			test(`HEAD /status returns 200 without a body`, async () => {
+				const app = new AppServer<any>("T", { bufferHandler:jsonHandler });
+				const port = await serve(app);
+
+				const res = await fetch(`http://127.0.0.1:${port}/status`, { method:"HEAD" });
+				expect(res.status).toBe(200);
+				expect(await res.text()).toBe("");
+			});
+
 			test(`POST with no bufferHandler ends the response empty with a 200`, async () => {
 				const app = new AppServer<any>("T", {} as any);
 				const port = await serve(app);
