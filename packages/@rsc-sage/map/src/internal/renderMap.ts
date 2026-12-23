@@ -7,7 +7,6 @@ import { renderBackground } from "./renderBackground.js";
 import type { MapCache } from "./types.js";
 
 /**
- * @private
  * Renders the given map and returns the response with a Buffer.
  */
 export async function renderMap(map: GameMapData, mimeType: MimeType): Promise<MapRenderResponse> {

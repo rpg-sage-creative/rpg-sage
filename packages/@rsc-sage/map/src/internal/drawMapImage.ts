@@ -6,7 +6,6 @@ import { loadImage } from "./loadImage.js";
 import type { MapCache, MapLayerMeta } from "./types.js";
 
 /**
- * @private
  * Draws the given image.
  */
 export async function drawMapImage(mapArgs: MapCache, mapLayerMeta: MapLayerMeta, mapLayerImage: GameMapLayerImage): Promise<void> {

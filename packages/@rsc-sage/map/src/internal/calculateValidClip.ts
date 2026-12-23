@@ -2,7 +2,6 @@ import type { HasClip, HasNatural } from "../types.js";
 import type { ValidClip } from "./types.js";
 
 /**
- * @private
  * Calculates a valid clip region based on the given clip and dimensions.
  */
 export function calculateValidClip(clip: Partial<HasClip>, natural: HasNatural): ValidClip {

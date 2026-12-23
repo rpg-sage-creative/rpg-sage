@@ -4,7 +4,6 @@ import type { ImageMeta } from "../types.js";
 import type { MapCache } from "./types.js";
 
 /**
- * @private
  * Loads the image from the url, caching it for reuse.
  * If an error occurs while loading the image from url, we track the url.
 */

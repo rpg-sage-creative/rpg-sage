@@ -132,7 +132,7 @@ function messageCatcher(err: unknown): MessageDeleteResults.UnknownMessage | und
 	return isDiscordApiError(10008) ? MessageDeleteResults.UnknownMessage : DiscordApiError.process(err);
 }
 
-/** @private Worker function for deleteMessage. */
+/** Worker function for deleteMessage. */
 async function _deleteMessage(message: Optional<Message | PartialMessage>): Promise<MessageDeleteResults> {
 	if (!message?.id) return MessageDeleteResults.InvalidMessage; //NOSONAR
 

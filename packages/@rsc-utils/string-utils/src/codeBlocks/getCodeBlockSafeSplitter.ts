@@ -1,7 +1,7 @@
 import { codeBlockSafeSplit } from "./codeBlockSafeSplit.js";
 
 type StringSplitter = {
-	/** @private contains the value to split on */
+	/** contains the value to split on */
 	_splitter: string | RegExp;
 	/** the split symbol used by String.split */
 	[Symbol.split](value:string, limit?: number): string[];

@@ -14,7 +14,6 @@ function drawLine(context: SKRSContext2D, x1: number, y1: number, x2: number, y2
 }
 
 /**
- * @private
  * Attempts to render the map's background.
  * Returns true if successful, false otherwise.
 */

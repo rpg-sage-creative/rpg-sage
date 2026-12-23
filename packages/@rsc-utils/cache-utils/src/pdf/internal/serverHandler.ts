@@ -5,7 +5,6 @@ import { PdfCacher } from "../PdfCacher.js";
 import type { PdfJson, PdfParsePayload } from "../types.js";
 
 /**
- * @private
  * Receives a payload, parses the pdf at the given url via PdfCacher, and returns a json response.
  * Always parses in this process (the instance pipeline), so a server with an endpoint of its own
  * can never forward work to another server.

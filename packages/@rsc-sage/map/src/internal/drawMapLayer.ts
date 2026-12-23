@@ -5,7 +5,6 @@ import { gridOffsetToZeroZero } from "./gridOffsetToZeroZero.js";
 import type { MapCache } from "./types.js";
 
 /**
- * @private
  * Draws all images for the given layer, ensuring offsets are adhered to.
  */
 export async function drawMapLayer(mapArgs: MapCache, mapLayer: Optional<GameMapLayerData>): Promise<void> {
