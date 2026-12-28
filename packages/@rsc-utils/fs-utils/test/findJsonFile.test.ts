@@ -37,10 +37,10 @@ describe("fs", () => {
 			expect(json).toBeUndefined();
 		});
 
-		test(`QUIRK findJsonFile mutates the caller's options object (defaults fileExt to "json" in place)`, async () => {
+		test(`findJsonFile does not mutate the caller's options object (computes fileExt locally)`, async () => {
 			const options = { contentFilter:() => true };
 			await findJsonFile(scratch, options);
-			expect(options).toStrictEqual({ contentFilter:expect.any(Function), fileExt:"json" });
+			expect(options).toStrictEqual({ contentFilter:expect.any(Function) });
 		});
 
 	});
