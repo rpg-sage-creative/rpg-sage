@@ -39,7 +39,7 @@ function filterIgnoreKeyPaths<T>(key: KeyOf<T>, ignore?: KeyOf<T>[]): KeyOf<T>[]
 }
 
 /**
- * Compares two objects by stringifying them and their contents.
+ * Compares two objects by encoding them and their contents.
  * Key order is only important if the "strict" option is given.
  */
 export function areEqual<T>(a: T, b: T, options?: Options<T>): boolean {
