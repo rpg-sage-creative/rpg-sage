@@ -10,8 +10,8 @@ export function stringifyJson(value: any, replacer?: (this: any, key: string, va
 
 export function stringifyJson(value: any, replacer?: (string | number)[] | null, space?: string | number, maxLineLength?: number): string;
 
-export function stringifyJson(value: any, replacer?: Function | (string | number)[] | null, space?: string | number, maxLineLength = 0): string {
-	return maxLineLength > 0
-		? prettifyJson(value, maxLineLength, replacer, space)
+export function stringifyJson(value: any, replacer?: Function | (string | number)[] | null, space?: string | number, maxLineLength?: number): string {
+	return typeof(maxLineLength) === "number"
+		? prettifyJson(value, { maxLineLength, encoder:"encodeJson", encodeOptions:{ replacer, space } })
 		: encodeJson(value, replacer as never, space);
 }

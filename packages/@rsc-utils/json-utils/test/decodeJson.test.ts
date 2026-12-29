@@ -239,8 +239,8 @@ describe("decodeJson encodeJson round-trips", () => {
 
 	// { $undefined } is restored by a post-parse walk — reviver returns would delete keys and null array slots
 
-	test("an undefined-valued object key survives the round-trip with the key present", () => {
-		const cloned = decodeJson<{ a:string; b?:unknown }>(encodeJson({ a:"Apple", b:undefined }));
+	test("an undefined-valued object key survives the round-trip with preserve.preserveUndefined true", () => {
+		const cloned = decodeJson<{ a:string; b?:unknown }>(encodeJson({ a:"Apple", b:undefined }, { preserve:{ preserveUndefined:true } }));
 		expect(Object.hasOwn(cloned, "b")).toBe(true);
 		expect(cloned.b).toBeUndefined();
 	});

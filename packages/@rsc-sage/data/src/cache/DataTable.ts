@@ -38,7 +38,7 @@ type DataTableConfigItem = {
 	/** default: "file" */
 	dataMode?: DataMode;
 	/** default: getCodeName() === "dev" */
-	formatFiles?: boolean;
+	prettify?: boolean;
 	/** default: objectType !== "Message" */
 	isCached?: boolean;
 
@@ -96,7 +96,7 @@ export class DataTable<
 
 	public readonly dataMode: DataMode;
 
-	public readonly formatFiles: boolean
+	public readonly prettify: boolean
 
 	/** true if this DataTable is a CachedDataTable */
 	public readonly isCached: boolean;
@@ -114,10 +114,10 @@ export class DataTable<
 	private readonly writeHandler: WriteHandler<ObjectType>;
 
 	private constructor(
-		{ dataMode, formatFiles, isCached, objectType, tableName }: Required<DataTableConfigItem>,
+		{ dataMode, prettify, isCached, objectType, tableName }: Required<DataTableConfigItem>,
 	) {
 		this.dataMode = dataMode;
-		this.formatFiles = formatFiles;
+		this.prettify = prettify;
 		this.isCached = isCached;
 		this.objectType = objectType as ObjectType;
 		this.populateHandler = getPopulateHandler(dataMode);
@@ -322,7 +322,7 @@ export class DataTable<
 
 	public static config: Record<CacheItemObjectType, Required<DataTableConfigItem>>;
 
-	public static formatFiles: boolean;
+	public static prettify: boolean;
 
 	/** returns the ObjectCache for the given key */
 	public static for(objectType: "Character"): CachedDataTable<"Character", CharacterCacheItem>;
@@ -338,14 +338,14 @@ export class DataTable<
 	public static initialize(options?: Record<CacheItemObjectType, DataTableConfigItem>): typeof DataTable {
 		DataTable.tables = new Map();
 
-		const formatFiles = getCodeName() === "dev";
+		const prettify = getCodeName() === "dev";
 
 		const getConfigItem = (objectType: CacheItemObjectType): Required<DataTableConfigItem> => {
 			const opts = options?.[objectType];
 			return {
 				dataMode: opts?.dataMode ?? "file",
 				// dataMode: opts?.dataMode ?? "both",
-				formatFiles: opts?.formatFiles ?? formatFiles,
+				prettify: opts?.prettify ?? prettify,
 				isCached: opts?.isCached ?? !["Dice", "Message"].includes(objectType),
 				objectType: opts?.objectType ?? objectType,
 				tableName: opts?.tableName ?? objectTypeToTableName(objectType)
@@ -636,9 +636,10 @@ export class DataTable<
 	/** Writes the given bot core. The JSON is formatted ("pretty") if the codeName is "dev". */
 	public static async writeBotCore(bot: EntityOrCore & { codeName:string; }): Promise<boolean> {
 		const botFilePath = DataTable.createBotFilePath(bot.id);
-		const formatted = bot.codeName === "dev";
+		const prettify = bot.codeName === "dev";
+		/** @todo DO I NEED TO CALL toJSON ??? */
 		const core = "toJSON" in bot ? bot.toJSON() : bot;
-		return await writeFile(botFilePath, core, { makeDir:true, formatted }).catch(errorReturnFalse);
+		return await writeFile(botFilePath, core, { makeDir:true, prettify }).catch(errorReturnFalse);
 	}
 
 	//#endregion

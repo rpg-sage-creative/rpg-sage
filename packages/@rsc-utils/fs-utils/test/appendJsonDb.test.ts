@@ -44,5 +44,19 @@ describe("fs", () => {
 			expect(parseLines(filePath)).toStrictEqual([ { big:9223372036854775807n } ]);
 		});
 
+		test(`appendJsonDb applies encoder options to both the first and appended records`, async () => {
+			const filePath = join(scratch, "encoder.json.db");
+			await appendJsonDb(filePath, { d:new Date("2020-06-01T12:34:56.789Z") }, { encoder:"stringify" });
+			await appendJsonDb(filePath, { d:new Date("2021-01-01T00:00:00.000Z") }, { encoder:"stringify" });
+			expect(readText(filePath)).toBe(`{"d":"2020-06-01T12:34:56.789Z"}\n{"d":"2021-01-01T00:00:00.000Z"}`);
+		});
+
+		test(`appendJsonDb encodes non-object items as JSON instead of passing them through raw`, async () => {
+			const filePath = join(scratch, "string-item.json.db");
+			await appendJsonDb(filePath, "a");
+			await appendJsonDb(filePath, "b");
+			expect(readText(filePath)).toBe(`"a"\n"b"`);
+		});
+
 	});
 });

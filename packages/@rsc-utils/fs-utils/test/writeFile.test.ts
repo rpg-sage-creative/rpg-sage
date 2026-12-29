@@ -51,10 +51,28 @@ describe("fs", () => {
 			await expect(writeWithBoolean(join(scratch, "bool/deep/file.txt"), "x", true)).rejects.toMatchObject({ code:"ENOENT" });
 		});
 
-		test(`writeFile with formatted prettifies json (tabs, short lines collapsed)`, async () => {
-			const filePath = join(scratch, "formatted.json");
-			await writeFile(filePath, { a:1, b:[1, 2] }, { formatted:true });
-			expect((await readFile(filePath)).toString()).toBe(`{\n\t"a": 1,\n\t"b": [ 1, 2 ]\n}`);
+		test(`writeFile with prettify:true pretty-prints json (tabs, no inlining)`, async () => {
+			const filePath = join(scratch, "prettify.json");
+			await writeFile(filePath, { a:1, b:[1, 2] }, { prettify:true });
+			expect((await readFile(filePath)).toString()).toBe(`{\n\t"a": 1,\n\t"b": [\n\t\t1,\n\t\t2\n\t]\n}`);
+		});
+
+		test(`writeFile prettify honors an explicit maxLineLength`, async () => {
+			const filePath = join(scratch, "prettify-max.json");
+			await writeFile(filePath, { one:"One" }, { prettify:{ maxLineLength:250 } });
+			expect((await readFile(filePath)).toString()).toBe('{ "one": "One" }');
+		});
+
+		test(`writeFile with encoder stringify writes raw JSON (Date becomes an ISO string)`, async () => {
+			const filePath = join(scratch, "stringify.json");
+			await writeFile(filePath, { d:new Date("2020-06-01T12:34:56.789Z") }, { encoder:"stringify" });
+			expect((await readFile(filePath)).toString()).toBe(`{"d":"2020-06-01T12:34:56.789Z"}`);
+		});
+
+		test(`writeFile forwards encodeOptions space`, async () => {
+			const filePath = join(scratch, "space.json");
+			await writeFile(filePath, { a:1 }, { encodeOptions:{ space:2 } });
+			expect((await readFile(filePath)).toString()).toBe(`{\n  "a": 1\n}`);
 		});
 
 	});

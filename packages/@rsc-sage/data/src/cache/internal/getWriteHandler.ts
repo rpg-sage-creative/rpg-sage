@@ -55,7 +55,7 @@ async function writeToFile<
 
 	const dirName = objectTypeToDirName(dataTable.objectType);
 	const filePath = getJsonPath(dirName, core.id);
-	const options = { makeDir:true, formatted:dataTable.formatFiles };
+	const options = { makeDir:true, prettify:dataTable.prettify };
 	return writeFile(filePath, core, options).catch(errorReturnFalse);
 
 }

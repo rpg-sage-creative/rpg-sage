@@ -61,10 +61,10 @@ describe("encodeJson", () => {
 		expect(encodeJson({ a:-0, b:NaN, c:Infinity })).toBe('{"a":{"$number":"-0"},"b":{"$number":"NaN"},"c":{"$number":"Infinity"}}');
 	});
 
-	// undefined values wrap instead of dropping the keys (restored by decodeJson's post-parse walk)
+	// preserve.preserveUndefined true wraps undefined object keys instead of dropping them (restored by decodeJson's post-parse walk); the default mode drops object keys
 
-	test("encodeJson wraps keys with undefined values", () => {
-		expect(encodeJson({ a:"Apple", b:undefined })).toBe('{"a":"Apple","b":{"$undefined":"undefined"}}');
+	test("encodeJson wraps keys with undefined values when preserve.preserveUndefined is true", () => {
+		expect(encodeJson({ a:"Apple", b:undefined }, { preserve:{ preserveUndefined:true } })).toBe('{"a":"Apple","b":{"$undefined":"undefined"}}');
 	});
 
 	test("encodeJson wraps array elements with undefined values", () => {
@@ -308,6 +308,94 @@ describe("encodeJson", () => {
 		const circular:{ self?:unknown } = {};
 		circular.self = circular;
 		expect(() => JSON.stringify(circular)).toThrow(TypeError);
+	});
+
+	test("encodeJson drops undefined object keys by default — preserveUndefined is opt-in", () => {
+		expect(encodeJson({ a:"Apple", b:undefined })).toBe('{"a":"Apple"}');
+	});
+
+	test("encodeJson preserve.preserveUndefined false drops object keys and nulls array slots like JSON.stringify", () => {
+		expect(encodeJson({ a:"Apple", b:undefined }, { preserve:{ preserveUndefined:false } })).toBe('{"a":"Apple"}');
+		expect(encodeJson([undefined, 1], { preserve:{ preserveUndefined:false } })).toBe('[null,1]');
+	});
+
+	test("encodeJson preserve.preserveUndefined true wraps every undefined including object keys", () => {
+		expect(encodeJson({ a:"Apple", b:undefined }, { preserve:{ preserveUndefined:true } })).toBe('{"a":"Apple","b":{"$undefined":"undefined"}}');
+	});
+
+	test("encodeJson an empty preserve object behaves like the default (drops undefined object keys)", () => {
+		expect(encodeJson({ a:"Apple", b:undefined }, { preserve:{} })).toBe('{"a":"Apple"}');
+	});
+
+	test("encodeJson preserveUndefined string modes match their boolean/unspecified equivalents", () => {
+		expect(encodeJson({ a:"Apple", b:undefined }, { preserve:{ preserveUndefined:"all" } })).toBe('{"a":"Apple","b":{"$undefined":"undefined"}}');
+		expect(encodeJson({ a:"Apple", b:undefined }, { preserve:{ preserveUndefined:"none" } })).toBe('{"a":"Apple"}');
+		expect(encodeJson([undefined, 1], { preserve:{ preserveUndefined:"none" } })).toBe('[null,1]');
+		expect(encodeJson({ a:"Apple", b:undefined }, { preserve:{ preserveUndefined:"default" } })).toBe('{"a":"Apple"}');
+		expect(encodeJson([undefined, 1], { preserve:{ preserveUndefined:"default" } })).toBe('[{"$undefined":"undefined"},1]');
+	});
+
+	test("encodeJson \"lossless\" preset wraps every undefined including object keys (do-everything, mirrors cleanJson's scrub)", () => {
+		expect(encodeJson({ a:"Apple", b:undefined }, "lossless")).toBe('{"a":"Apple","b":{"$undefined":"undefined"}}');
+		expect(encodeJson([undefined, 1], "lossless")).toBe('[{"$undefined":"undefined"},1]');
+	});
+
+	test("encodeJson default mode preserves undefined Set members (wrapped, not nulled)", () => {
+		expect(encodeJson(new Set([undefined, "x"]))).toContain("$undefined");
+	});
+
+	test("encodeJson default mode preserves undefined Map entry values (wrapped, not nulled)", () => {
+		expect(encodeJson(new Map([["k", undefined]]))).toContain("$undefined");
+	});
+
+	// per-type preserve flags — false falls back to raw JSON.stringify behavior for that type
+
+	test("encodeJson preserveDate false serializes Date as its ISO string instead of { $date }", () => {
+		expect(encodeJson({ d:date }, { preserve:{ preserveDate:false } })).toBe('{"d":"' + dateString + '"}');
+	});
+
+	test("encodeJson preserveBigInt false lets JSON.stringify throw on bigint", () => {
+		expect(() => encodeJson({ b:1n }, { preserve:{ preserveBigInt:false } })).toThrow();
+	});
+
+	test("encodeJson preserveNumber false lets NaN become null and -0 become 0", () => {
+		expect(encodeJson({ a:NaN, b:-0 }, { preserve:{ preserveNumber:false } })).toBe('{"a":null,"b":0}');
+	});
+
+	test("encodeJson preserveMap false serializes Map as {} instead of { $map }", () => {
+		expect(encodeJson({ m:new Map([["k","v"]]) }, { preserve:{ preserveMap:false } })).toBe('{"m":{}}');
+	});
+
+	test("encodeJson preserveSet false serializes Set as {} instead of { $set }", () => {
+		expect(encodeJson({ s:new Set(["v"]) }, { preserve:{ preserveSet:false } })).toBe('{"s":{}}');
+	});
+
+	test("encodeJson preserveBuffer false falls through to Buffer's native JSON form (not caught by the Uint8Array branch)", () => {
+		expect(encodeJson({ b:Buffer.from("hi") }, { preserve:{ preserveBuffer:false } })).toBe('{"b":{"type":"Buffer","data":[104,105]}}');
+	});
+
+	test("encodeJson preserveUint8Array false serializes a plain Uint8Array as an index object", () => {
+		expect(encodeJson({ u:new Uint8Array([104, 105]) }, { preserve:{ preserveUint8Array:false } })).toBe('{"u":{"0":104,"1":105}}');
+	});
+
+	test("encodeJson default preserves every type losslessly (no preserve option)", () => {
+		expect(encodeJson({ d:date, b:1n })).toBe(JSON.stringify({ d:{ $date:dateString }, b:{ $bigint:"1" } }));
+	});
+
+	test("encodeJson default tracks shared references as { $ref }", () => {
+		const shared = { id:1 };
+		expect(encodeJson({ a:shared, b:shared })).toBe('{"a":{"id":1},"b":{"$ref":"a"}}');
+	});
+
+	test("encodeJson preserveRefs false duplicates shared references instead of encoding { $ref }", () => {
+		const shared = { id:1 };
+		expect(encodeJson({ a:shared, b:shared }, { preserve:{ preserveRefs:false } })).toBe('{"a":{"id":1},"b":{"id":1}}');
+	});
+
+	test("encodeJson preserveRefs false throws on circular references like JSON.stringify", () => {
+		const circular:{ self?:unknown } = {};
+		circular.self = circular;
+		expect(() => encodeJson(circular, { preserve:{ preserveRefs:false } })).toThrow(TypeError);
 	});
 
 });

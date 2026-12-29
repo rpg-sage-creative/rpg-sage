@@ -151,4 +151,29 @@ describe("cloneJson", () => {
 		expect(() => cloneJson(undefined)).toThrow(/Unexpected identifier/);
 	});
 
+	// cleanRules overload: when given, the lossless clone is cleaned with those rules; "scrub" or an object triggers cleaning
+
+	test("cloneJson with 'scrub' removes falsey and empty values from the clone", () => {
+		const object = { a:1, b:null, c:false, d:0, e:"" };
+		expect(cloneJson<typeof object>(object, "scrub")).toStrictEqual({ a:1 });
+	});
+
+	test("cloneJson with specific rules removes only what the rules specify", () => {
+		const object = { a:1, b:null, c:undefined };
+		const cloned = cloneJson<{ a:number; b?:unknown; c?:unknown }>(object, { deleteNull:true });
+		expect(Object.hasOwn(cloned, "b")).toBe(false);
+		expect(Object.hasOwn(cloned, "c")).toBe(true);
+		expect(cloned.a).toBe(1);
+	});
+
+	test("cloneJson with recursive rules cleans nested objects", () => {
+		const object = { a:{ b:null, c:1 } };
+		expect(cloneJson<typeof object>(object, { deleteNull:true, recursive:{ object:true } })).toStrictEqual({ a:{ c:1 } });
+	});
+
+	test("cloneJson inside array.map clones each element without cleaning (numeric index is not rules)", () => {
+		const objects = [ { a:null }, { b:false } ];
+		expect(objects.map(cloneJson)).toStrictEqual([ { a:null }, { b:false } ]);
+	});
+
 });

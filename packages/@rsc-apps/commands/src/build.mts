@@ -28,7 +28,7 @@ async function main() {
 		// build all slash commands for the bot and save the json
 		try {
 			const { builders, characterCount } = await buildAndCount(commandPathValidator);
-			await writeFile(`./data/slash/${codeName}.json`, builders, { makeDir:true, formatted:true });
+			await writeFile(`./data/slash/${codeName}.json`, builders, { makeDir:true, encoder:"stringify", prettify:true });
 			Logger.package("@rsc-apps/command").info("Slash Commands built for %s: %d commands; %d characters", codeName, builders.length, characterCount);
 		}catch(ex) {
 			Logger.package("@rsc-apps/command").error(ex);

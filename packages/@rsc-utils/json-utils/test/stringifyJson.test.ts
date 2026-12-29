@@ -17,13 +17,13 @@ describe("stringifyJson (deprecated)", () => {
 
 	test("with maxLineLength stringifyJson delegates to prettifyJson", () => {
 		const object = { one:"One", two:[2, 3, 4] };
-		expect(stringifyJson(object, null, undefined, 250)).toBe(prettifyJson(object, 250));
+		expect(stringifyJson(object, null, undefined, 250)).toBe(prettifyJson(object, { maxLineLength:250 }));
 	});
 
 	// the deprecated signature (value, replacer, space, maxLineLength) must forward replacer and space intact
 	test("stringifyJson forwards replacer and space to prettifyJson", () => {
 		const object = { a:"x{ y   z }w" };
-		expect(stringifyJson(object, null, 2, 80)).toBe(prettifyJson(object, 80, null, 2));
+		expect(stringifyJson(object, null, 2, 80)).toBe(prettifyJson(object, { maxLineLength:80, encoder:"encodeJson", encodeOptions:{ replacer:null, space:2 } }));
 	});
 
 	// end-to-end sanity: the special-value wrapping is still reachable through the deprecated entry point

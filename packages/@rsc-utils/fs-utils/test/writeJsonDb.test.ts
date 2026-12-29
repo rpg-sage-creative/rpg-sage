@@ -20,9 +20,9 @@ describe("fs", () => {
 			expect((await readFile(filePath)).toString()).toBe(lines.join("\n"));
 		});
 
-		test(`writeJsonDb takes a boolean makeDir`, async () => {
+		test(`writeJsonDb takes makeDir in its options`, async () => {
 			const filePath = join(scratch, "a/b/db.json.db");
-			expect(await writeJsonDb(filePath, entries, true)).toBe(true);
+			expect(await writeJsonDb(filePath, entries, { makeDir:true })).toBe(true);
 			expect((await readFile(filePath)).toString()).toBe(lines.join("\n"));
 		});
 
@@ -34,6 +34,12 @@ describe("fs", () => {
 			const filePath = join(scratch, "empty.json.db");
 			expect(await writeJsonDb(filePath, [])).toBe(true);
 			expect((await readFile(filePath)).toString()).toBe("");
+		});
+
+		test(`writeJsonDb applies encoder options per item (stringify writes raw JSON on each line)`, async () => {
+			const filePath = join(scratch, "stringify.json.db");
+			await writeJsonDb(filePath, [ { d:new Date("2020-06-01T12:34:56.789Z") }, { n:1 } ], { encoder:"stringify" });
+			expect((await readFile(filePath)).toString()).toBe(`{"d":"2020-06-01T12:34:56.789Z"}\n{"n":1}`);
 		});
 
 	});

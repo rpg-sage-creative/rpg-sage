@@ -243,4 +243,123 @@ describe("cleanJson", () => {
 		expect(cleanJson(5, "scrub")).toBe(5);
 	});
 
+	// rules argument normalization — forEach/map pass the index as the second arg; anything that is not "scrub" or a non-null object falls back to the default rules
+
+	test("cleanJson forEach cleans each element with the default rules (the index is not treated as rules)", () => {
+		const input = [{ a:undefined, keep:"x" }, { b:undefined }];
+		input.forEach(cleanJson);
+		expect(input).toStrictEqual([{ keep:"x" }, {}]);
+	});
+
+	test("cleanJson map cleans each element with the default rules", () => {
+		expect([{ a:undefined }, { b:1 }].map(cleanJson)).toStrictEqual([{}, { b:1 }]);
+	});
+
+	test("cleanJson falls back to default rules for a number second argument", () => {
+		const input = { a:undefined, keep:"x" };
+		cleanJson(input, 1 as never);
+		expect(Object.hasOwn(input, "a")).toBe(false);
+	});
+
+	test("cleanJson falls back to default rules for a boolean second argument (the internal scrub sentinel never reaches the public API)", () => {
+		const input = { a:undefined };
+		cleanJson(input, true as never);
+		expect(Object.hasOwn(input, "a")).toBe(false);
+	});
+
+	test("cleanJson falls back to default rules for a stray string second argument", () => {
+		const input = { a:undefined };
+		cleanJson(input, "nope" as never);
+		expect(Object.hasOwn(input, "a")).toBe(false);
+	});
+
+	test("cleanJson falls back to default rules for a null second argument (typeof null is object — must not crash)", () => {
+		const input = { a:undefined };
+		cleanJson(input, null as never);
+		expect(Object.hasOwn(input, "a")).toBe(false);
+	});
+
+	// deleteEmptyMap / deleteEmptySet — structural rules for empty containers as object values
+
+	test("cleanJson deletes an empty Map with deleteEmptyMap and keeps it without", () => {
+		const input = { m:new Map(), k:"x" };
+		cleanJson(input, { deleteEmptyMap:true });
+		expect(Object.hasOwn(input, "m")).toBe(false);
+
+		const kept = { m:new Map(), k:"x" };
+		cleanJson(kept, {});
+		expect(Object.hasOwn(kept, "m")).toBe(true);
+	});
+
+	test("cleanJson deletes an empty Set with deleteEmptySet and keeps it without", () => {
+		const input = { s:new Set(), k:"x" };
+		cleanJson(input, { deleteEmptySet:true });
+		expect(Object.hasOwn(input, "s")).toBe(false);
+
+		const kept = { s:new Set(), k:"x" };
+		cleanJson(kept, {});
+		expect(Object.hasOwn(kept, "s")).toBe(true);
+	});
+
+	test("cleanJson deleteEmptyMap never deletes a non-empty Map", () => {
+		const input = { m:new Map([["k", 1]]) };
+		cleanJson(input, { deleteEmptyMap:true });
+		expect(Object.hasOwn(input, "m")).toBe(true);
+	});
+
+	// recursive.map / recursive.set — descend into container contents; Maps delete deletable entries (keyed), Sets clean nested structures but keep members (value collection, like arrays)
+
+	test("cleanJson recursive.map cleans entry values and deletes entries the rules delete", () => {
+		const input = { m:new Map([["k", { a:undefined }], ["u", undefined]]) };
+		cleanJson(input, { deleteUndefined:true, recursive:{ map:true } });
+		expect(input.m.has("u")).toBe(false);
+		expect(input.m.get("k")).toStrictEqual({});
+	});
+
+	test("cleanJson recursive.set cleans nested structures inside Set values but never removes members", () => {
+		const input = { s:new Set([{ a:undefined }, undefined, "x"]) };
+		cleanJson(input, { deleteUndefined:true, recursive:{ set:true } });
+		expect(input.s.has(undefined)).toBe(true);
+		expect(input.s.has("x")).toBe(true);
+		expect([...input.s].find(v => typeof v === "object")).toStrictEqual({});
+	});
+
+	test("cleanJson deleteEmptySet never deletes a Set whose members cleaning keeps (Sets cannot be emptied by cleaning)", () => {
+		const input = { s:new Set([undefined]) };
+		cleanJson(input, { deleteUndefined:true, recursive:{ set:true }, deleteEmptySet:true });
+		expect(Object.hasOwn(input, "s")).toBe(true);
+		expect(input.s.has(undefined)).toBe(true);
+	});
+
+	test("cleanJson leaves Map/Set contents untouched without recursive.map/set", () => {
+		const input = { m:new Map([["u", undefined]]), s:new Set([undefined]) };
+		cleanJson(input, { deleteUndefined:true });
+		expect(input.m.has("u")).toBe(true);
+		expect(input.s.has(undefined)).toBe(true);
+	});
+
+	// granular recursive — each container type is gated independently
+
+	test("cleanJson recursive:{ object:true } does not descend into arrays", () => {
+		const input = { arr:[{ b:undefined }] };
+		cleanJson(input, { deleteUndefined:true, recursive:{ object:true } });
+		expect(Object.hasOwn(input.arr[0], "b")).toBe(true);
+	});
+
+	test("cleanJson recursive:{ array:true } does not descend into nested objects", () => {
+		const input = { o:{ b:undefined } };
+		cleanJson(input, { deleteUndefined:true, recursive:{ array:true } });
+		expect(Object.hasOwn(input.o, "b")).toBe(true);
+	});
+
+	test("cleanJson recursive:true enables all four container types (object, array, map, set)", () => {
+		const input = { o:{ b:undefined }, arr:[{ c:undefined }], m:new Map([["u", undefined]]), s:new Set([{ d:undefined }, undefined]) };
+		cleanJson(input, { deleteUndefined:true, recursive:true });
+		expect(Object.hasOwn(input.o, "b")).toBe(false);
+		expect(Object.hasOwn(input.arr[0], "c")).toBe(false);
+		expect(input.m.has("u")).toBe(false);
+		expect(input.s.has(undefined)).toBe(true);
+		expect([...input.s].find(v => typeof v === "object")).toStrictEqual({});
+	});
+
 });
