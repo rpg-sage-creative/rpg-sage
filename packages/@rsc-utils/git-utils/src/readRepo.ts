@@ -1,4 +1,3 @@
-import { decodeJson } from "@rsc-utils/json-utils";
 import { readdir, readFile, stat } from "node:fs";
 import { join } from "node:path";
 import { readBranchName } from "./readBranchName.js";
@@ -17,7 +16,7 @@ async function readPackageJson(repoPath: string): Promise<PackageJson | undefine
 			(error, buffer) => {
 				try {
 					if (error) return reject(error);
-					const json = decodeJson<PackageJson>(String(buffer));
+					const json = JSON.parse(String(buffer)) as PackageJson;
 					resolve({ name:json.name, version:json.version });
 				}catch(ex) {
 					reject(ex);
