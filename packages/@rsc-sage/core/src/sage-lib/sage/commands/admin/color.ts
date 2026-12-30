@@ -3,7 +3,6 @@ import { EmbedColorType, type EmbedColor } from "@rsc-sage/data";
 import { Color } from "@rsc-utils/color-utils";
 import { Arrayish } from "@rsc-utils/collection-utils";
 import { getEnumValues, isDefined } from "@rsc-utils/type-utils";
-import { stringifyJson } from "@rsc-utils/json-utils";
 import { Logger, errorReturnUndefined } from "@rsc-utils/logger-utils";
 import { registerListeners } from "../../../discord/handlers/registerListeners.js";
 import { discordPromptYesNo } from "../../../discord/prompts.js";
@@ -89,7 +88,7 @@ function renderColors(sageCommand: SageCommand, ...pairs: RenderPair[]): EmbedBu
 	const embeds: EmbedBuilder[] = [];
 
 	const errorPushInvalid = (pair: RenderPair, botColor?: EmbedColor, color?: string, hex?: string) => {
-		Logger.package("@rsc-sage/core").error(`renderColors:: Invalid embed color value: ${stringifyJson({pair,botColor,color,hex})}`);
+		Logger.package("@rsc-sage/core").error({ pair, botColor, color, hex }, "renderColors:: Invalid embed color value");
 		embeds.push(new EmbedBuilder({ description:`Invalid ColorType: ${pair.type}` }));
 	}
 

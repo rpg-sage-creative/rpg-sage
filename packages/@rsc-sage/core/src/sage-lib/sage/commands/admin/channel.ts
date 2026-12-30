@@ -2,7 +2,6 @@ import { DiscordKey, isSupportedTarget, toChannelMention } from "@rsc-chat/disco
 import { DialogPostType, DiceOutputType, DicePostType, DiceSecretMethodType, DiceSortType, GameSystemType, getCriticalMethodText, parseGameSystem, SageChannelType, type SageChannel } from "@rsc-sage/data";
 import { Arrayish } from "@rsc-utils/collection-utils";
 import type { Snowflake } from "@rsc-utils/id-utils";
-import { stringifyJson } from "@rsc-utils/json-utils";
 import { Logger } from "@rsc-utils/logger-utils";
 import type { RenderableContent } from "@rsc-utils/render-utils";
 import { isDefined, type Optional } from "@rsc-utils/type-utils";
@@ -175,7 +174,7 @@ async function channelSet(sageMessage: SageMessage): Promise<void> {
 
 	const channelOptions = sageMessage.args.getChannelOptions();
 	if (!channelOptions) {
-		Logger.package("@rsc-sage/core").warn(`No or Invalid Channel Options: ${stringifyJson(channelOptions)}`);
+		Logger.package("@rsc-sage/core").warn("No or Invalid Channel Options");
 		return sageMessage.reactFailure();
 	}
 

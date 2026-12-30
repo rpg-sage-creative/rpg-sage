@@ -1,5 +1,4 @@
 import { createCanvas, type SKRSContext2D } from "@napi-rs/canvas";
-import { stringifyJson } from "@rsc-utils/json-utils";
 import { Logger } from "@rsc-utils/logger-utils";
 import { calculateValidClip } from "./calculateValidClip.js";
 import { loadImage } from "./loadImage.js";
@@ -71,7 +70,7 @@ export async function renderBackground(mapCache: MapCache): Promise<boolean> {
 		return true;
 
 	}catch(err) {
-		Logger.package("@rsc-sage/map").error({ err }, `mapArgs.context.drawImage(bgImage = ${stringifyJson(background)}, ${bgClipX}, ${bgClipY}, ${bgWidth}, ${bgHeight}, 0, 0, ${bgWidth}, ${bgHeight});`);
+		Logger.package("@rsc-sage/map").error({ err }, "mapArgs.context.drawImage(bgImage = %j, %d, %d, %d, %d, 0, 0, %d, %d);", background, bgClipX, bgClipY, bgWidth, bgHeight, bgWidth, bgHeight);
 		// remember the bad url
 		mapCache.invalidImages.add(background.url);
 		return false;

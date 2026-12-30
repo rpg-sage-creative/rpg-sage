@@ -277,7 +277,7 @@ function doPets(char: PathbuilderCharacter): string[] {
 			const equipment = pet.equipment.length ? `; ${equipmentToHtml(pet.equipment)}` : ``;
 			return `<b>${pet.type}</b> ${name}${specializations}${armor}${equipment}`;
 		}else {
-			Logger.package("@rsc-sage/core").debug(stringifyJson(pet));
+			Logger.package("@rsc-sage/core").debug({ pet });
 			return pet.name;
 		}
 	});
