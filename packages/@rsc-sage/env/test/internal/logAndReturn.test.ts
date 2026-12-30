@@ -28,8 +28,8 @@ describe("logAndReturn", () => {
 		expect(logAndReturn<string[]>("json", "superAdminIds", ["123456789012345678"] as never)).toEqual(["123456789012345678"]);
 	});
 
-	test(`QUIRK: the mask branch calls (value as string).split("") — a non-string under a Token-suffixed key would throw, so masking is string-only by construction`, () => {
-		expect(() => logAndReturn("env", "botToken", 123 as never)).toThrow();
+	test(`a number under a Token-suffixed key no longer throws — it is masked in the log via String(value) and returns raw`, () => {
+		expect(logAndReturn<number>("env", "botToken", 123 as never)).toBe(123);
 	});
 
 });
