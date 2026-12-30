@@ -5,7 +5,7 @@ import { getLocalizedText, type Localizer } from "@rsc-sage/localization";
 import { Arrayish } from "@rsc-utils/collection-utils";
 import { isErrorLike } from "@rsc-utils/error-utils";
 import { NIL_SNOWFLAKE, orNilSnowflake, parseUuid, type Snowflake, type UUID } from "@rsc-utils/id-utils";
-import { stringifyJson } from "@rsc-utils/json-utils";
+import { encodeJson } from "@rsc-utils/json-utils";
 import { errorReturnFalse, Logger } from "@rsc-utils/logger-utils";
 import { toMarkdown } from "@rsc-utils/markup-utils";
 import type { RenderableContentResolvable } from "@rsc-utils/render-utils";
@@ -158,7 +158,7 @@ function appendFetchError({ clientEvent, discord, err, fetchNotes, guild, valida
 	}else if (isErrorLike(err)) {
 		validationErrors.push(`${BULLET} ${err.name ?? "NoName"}: ${err.message ?? "NoMessage"}`);
 	}else if (err) {
-		validationErrors.push(`${BULLET} ${stringifyJson(err)}`);
+		validationErrors.push(`${BULLET} ${encodeJson(err)}`);
 	}
 	return undefined;
 }

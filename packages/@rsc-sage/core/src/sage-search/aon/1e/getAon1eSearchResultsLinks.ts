@@ -1,6 +1,6 @@
 import { DataTable } from "@rsc-sage/data";
-import { stringifyJson } from "@rsc-utils/json-utils";
 import { getText } from "@rsc-utils/https-utils";
+import { encodeJson } from "@rsc-utils/json-utils";
 import { Logger } from "@rsc-utils/logger-utils";
 import type { Aon1eSearchResultsCat, Aon1eSearchResultsLink } from "./types.js";
 
@@ -92,7 +92,7 @@ async function parseResultsHtml(html: string, writeDevCache: boolean): Promise<A
 		});
 	});
 	if (writeDevCache) {
-		await DataTable.writeSearchHtmlCache("aon-results.json", stringifyJson(results));
+		await DataTable.writeSearchHtmlCache("aon-results.json", encodeJson(results));
 	}
 	return results;
 }

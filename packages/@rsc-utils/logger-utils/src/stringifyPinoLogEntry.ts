@@ -1,5 +1,5 @@
-import { stringifyJson } from "@rsc-utils/json-utils";
 import { isErrorLike, type ErrorLike } from "@rsc-utils/error-utils";
+import { prettifyJson } from "@rsc-utils/json-utils";
 import { levels } from "pino";
 
 type PinoLogEntry = {
@@ -44,7 +44,7 @@ export function stringifyPinoLogEntry(entry: unknown, maxLineLength = 80): strin
 
 		lines.push("", "Raw", "-------");
 
-		stringifyJson(entry, undefined, undefined, maxLineLength)
+		prettifyJson(entry, { maxLineLength })
 			.split("\n")
 			.forEach(line => lines.push(line));
 
@@ -64,6 +64,6 @@ export function stringifyPinoLogEntry(entry: unknown, maxLineLength = 80): strin
 	}
 
 	// stringify the object
-	return stringifyJson(entry, undefined, undefined, maxLineLength);
+	return prettifyJson(entry, { maxLineLength });
 
 }

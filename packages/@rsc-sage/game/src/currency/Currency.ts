@@ -1,7 +1,7 @@
 import type { GameSystemCode, GameSystem as GameSystemObj } from "@rsc-sage/data";
 import { HasCore, type Core } from "@rsc-utils/class-utils";
 import { sortPrimitive, type Comparable, type SortResult } from "@rsc-utils/collection-utils";
-import { applyChanges, stringifyJson } from "@rsc-utils/json-utils";
+import { applyChanges, encodeJson } from "@rsc-utils/json-utils";
 import { Logger } from "@rsc-utils/logger-utils";
 import { deepFreeze, type Constructable, type Optional } from "@rsc-utils/type-utils";
 import { addValues } from "./internal/addValues.js";
@@ -439,20 +439,20 @@ implements Comparable<AnyCurrency> {
 	}
 
 	public static compare(a: ParsableCurrency, b: ParsableCurrency): SortResult {
-		throw Error(`Not Implemented: Currency.compare(${stringifyJson(a)}, ${stringifyJson(b)})`);
+		throw Error(`Not Implemented: Currency.compare(${encodeJson(a)}, ${encodeJson(b)})`);
 	}
 
 	/** Expects a clone or converted instance of the Currency. */
 	public static from(currency?: AnyCurrency): AnyCurrency {
-		throw Error(`Not Implemented: Currency.from(${stringifyJson(currency)})`);
+		throw Error(`Not Implemented: Currency.from(${encodeJson(currency)})`);
 	}
 
 	public static parse(currency: ParsableCurrency, decimal?: "," | "."): AnyCurrency {
-		throw Error(`Not Implemented: Currency.parse(${stringifyJson(currency)}, ${stringifyJson(decimal)})`);
+		throw Error(`Not Implemented: Currency.parse(${encodeJson(currency)}, ${encodeJson(decimal)})`);
 	}
 
 	public static sum(...currencies: ParsableCurrency[]): AnyCurrency {
-		throw Error(`Not Implemented: Currency.sum(${stringifyJson(currencies)})`);
+		throw Error(`Not Implemented: Currency.sum(${encodeJson(currencies)})`);
 	}
 
 	/** Child classes should set this with deepFreeze(). */

@@ -1,10 +1,10 @@
-import { getHomeServerId, getToken } from "@rsc-sage/env";
-import { toMarkdown } from "@rsc-utils/markup-utils";
-import { parseJson, stringifyJson } from "@rsc-utils/json-utils";
-import { isNonNilSnowflake, type Snowflake } from "@rsc-utils/id-utils";
 import { getRegisteredIntents, toUserMention } from "@rsc-chat/discord-utils";
+import { getHomeServerId, getToken } from "@rsc-sage/env";
 import { AppServer, type BufferHandlerJsonError, type BufferHandlerResponse } from "@rsc-utils/https-utils";
+import { isNonNilSnowflake, type Snowflake } from "@rsc-utils/id-utils";
+import { decodeJson, encodeJson } from "@rsc-utils/json-utils";
 import { captureProcessExit, errorReturnUndefined, Logger } from "@rsc-utils/logger-utils";
+import { toMarkdown } from "@rsc-utils/markup-utils";
 import { AttachmentBuilder, Client } from "discord.js";
 import { parseDiceMatches } from "../sage-lib/sage/commands/dice.js";
 import { StatMacroProcessor } from "../sage-lib/sage/commands/dice/stats/StatMacroProcessor.js";
@@ -88,7 +88,7 @@ function destroyClient() {
 
 async function serverHandler(bufferOrPayload: Buffer | PixelsDicePayload): Promise<BufferHandlerResponse<RelayServerResponse | BufferHandlerJsonError>> {
 
-	const payload = Buffer.isBuffer(bufferOrPayload) ? parseJson(bufferOrPayload.toString()) as PixelsDicePayload : bufferOrPayload;
+	const payload = Buffer.isBuffer(bufferOrPayload) ? decodeJson(bufferOrPayload.toString()) as PixelsDicePayload : bufferOrPayload;
 
 	Logger.package("@rsc-sage/core").debug({payload});
 
@@ -118,7 +118,7 @@ async function serverHandler(bufferOrPayload: Buffer | PixelsDicePayload): Promi
 			const formattedDice = diceOutput.map(dice => toMarkdown(dice.output));
 			const content = `${toUserMention(action.userId)} rolled some Pixels dice ...\n${formattedDice}`;
 
-			const buffer = Buffer.from(stringifyJson(payload), "utf-8");
+			const buffer = Buffer.from(encodeJson(payload), "utf-8");
 			const options = { name:`PixelsDicePayload.json` };
 			const attachment = new AttachmentBuilder(buffer, options);
 			const files = [attachment];

@@ -1,11 +1,11 @@
 import { DataTable } from "@rsc-sage/data";
-import { sortPrimitive } from "@rsc-utils/collection-utils";
-import { capitalize, StringMatcher, stringOrUndefined } from "@rsc-utils/string-utils";
-import { isDefined, type Optional, type OrUndefined } from "@rsc-utils/type-utils";
-import { stringifyJson } from "@rsc-utils/json-utils";
 import { CharacterBase, type DiceMacroBase, type StatResults } from "@rsc-sage/game";
+import { sortPrimitive } from "@rsc-utils/collection-utils";
+import { encodeJson } from "@rsc-utils/json-utils";
 import { Logger } from "@rsc-utils/logger-utils";
 import { addCommas, nth } from "@rsc-utils/number-utils";
+import { capitalize, StringMatcher, stringOrUndefined } from "@rsc-utils/string-utils";
+import { isDefined, type Optional, type OrUndefined } from "@rsc-utils/type-utils";
 import { cleanWhitespace } from "@rsc-utils/whitespace-string-utils";
 import { Ability, type AbilityAbbr } from "../../../gameSystems/d20/lib/Ability.js";
 import type { PathbuilderCharacterCore, StrikingRune, TPathbuilderCharacterAbilityKey, TPathbuilderCharacterAnimalCompanion, TPathbuilderCharacterArmor, TPathbuilderCharacterCustomFlags, TPathbuilderCharacterEquipment, TPathbuilderCharacterFamiliar, TPathbuilderCharacterFeat, TPathbuilderCharacterFocusStat, TPathbuilderCharacterFocusTradition, TPathbuilderCharacterLore, TPathbuilderCharacterMoney, TPathbuilderCharacterProficienciesKey, TPathbuilderCharacterSpellCaster, TPathbuilderCharacterSpellCasterSpells, TPathbuilderCharacterWeapon, WeaponGrade } from "../../../gameSystems/p20/import/pathbuilder-2e/types.js";
@@ -310,7 +310,7 @@ function moneyToHtml(money: TPathbuilderCharacterMoney): string {
 	return coins.join(", ");
 }
 function moneyToJsonString({ cp, sp, gp, pp, credits, upb }: TPathbuilderCharacterMoney = { }) {
-	return stringifyJson({ cp:cp||0, sp:sp||0, gp:gp||0, pp:pp||0, credits:credits||0, upb:upb||0 });
+	return encodeJson({ cp:cp||0, sp:sp||0, gp:gp||0, pp:pp||0, credits:credits||0, upb:upb||0 });
 }
 
 function equipmentToHtml(equipment: TPathbuilderCharacterEquipment[]): string {

@@ -1,8 +1,8 @@
 import { Arrayish } from "@rsc-utils/collection-utils";
-import { stringifyJson } from "@rsc-utils/json-utils";
-import type { Snowflake } from "@rsc-utils/id-utils";
 import { getDateStrings } from "@rsc-utils/date-utils";
 import { deleteFile, fileExists, filterFiles, readJsonFile, writeFile } from "@rsc-utils/fs-utils";
+import type { Snowflake } from "@rsc-utils/id-utils";
+import { encodeJson } from "@rsc-utils/json-utils";
 import { captureProcessExit, Logger } from "@rsc-utils/logger-utils";
 import { stat, Stats } from "node:fs";
 import { basename, join } from "node:path";
@@ -260,7 +260,7 @@ async function processObjects<Type extends ObjectType>(objectType: Type, process
 			// if ("uuid" in oldCore && oldCore.uuid === "0e4e4474-14ba-4922-a481-eb659721bf1d") debug(filePath);
 
 			// save for comparison later
-			const before = stringifyJson(oldCore);
+			const before = encodeJson(oldCore);
 
 			const updatedCore = processor(oldCore) as SageCore<Type, Snowflake>;
 
@@ -299,7 +299,7 @@ async function processObjects<Type extends ObjectType>(objectType: Type, process
 				}
 			}
 
-			const after = stringifyJson(updatedCore);
+			const after = encodeJson(updatedCore);
 			const hasChanges = before !== after;
 
 			if (wrongPath || hasChanges) {
@@ -314,7 +314,7 @@ async function processObjects<Type extends ObjectType>(objectType: Type, process
 				}
 			}
 
-			const hasMoreChanges = after !== stringifyJson(processor(updatedCore));
+			const hasMoreChanges = after !== encodeJson(processor(updatedCore));
 			if (hasMoreChanges) {
 				updatedTwice++;
 			}
