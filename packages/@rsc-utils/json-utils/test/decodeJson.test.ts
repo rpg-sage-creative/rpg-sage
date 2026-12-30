@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { cloneJson, decodeJson, encodeJson, parseJson, prettifyJson } from "../build/index.js";
+import { cloneJson, decodeJson, encodeJson, prettifyJson } from "../build/index.js";
 
 const date = new Date("2020-06-01T12:34:56.789Z");
 const dateString = date.toISOString();
@@ -137,13 +137,6 @@ describe("decodeJson", () => {
 	test("decodeJson creates an Invalid Date from a bad $date string", () => {
 		const parsed = decodeJson<{ d:Date }>('{"d":{"$date":"not-a-date"}}');
 		expect(parsed.d.getTime()).toBeNaN();
-	});
-
-	// the deprecated alias is the same function object
-
-	test("parseJson is a deprecated alias of decodeJson", () => {
-		expect(parseJson).toBe(decodeJson);
-		expect(parseJson('{"n":{"$bigint":"9"}}')).toEqual({ n:9n });
 	});
 
 });

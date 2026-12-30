@@ -1,5 +1,5 @@
 import { getJson } from "@rsc-utils/https-utils";
-import { parseJson } from "@rsc-utils/json-utils";
+import { decodeJson } from "@rsc-utils/json-utils";
 import { noop } from "@rsc-utils/type-utils";
 import type { SageCommand } from "../../../sage-lib/sage/model/SageCommand.js";
 import { coreToResult, fetchCores as fetchAll, fetchCore as fetchOne, type FetchCoreResult, type FetchResult, type ImportHandlers } from "../../utils/io/fetchCores.js";
@@ -43,7 +43,7 @@ async function fetchJsonCore(id: string, error: FetchResultError, handlers: Impo
 		return { error };
 	}
 
-	const json = parseJson(stringified);
+	const json = decodeJson(stringified);
 
 	const core = handlers.raw(json);
 	if (core) {

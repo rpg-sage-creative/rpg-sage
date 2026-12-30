@@ -347,6 +347,3 @@ function resolveRefs(root: object): void {
 		}
 	}
 }
-
-/** @deprecated use decodeJson() */
-export const parseJson = decodeJson;

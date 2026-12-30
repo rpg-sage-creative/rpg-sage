@@ -1,6 +1,6 @@
 
 import { parseKeyValueArg } from "@rsc-utils/arg-utils";
-import { parseJson } from "@rsc-utils/json-utils";
+import { decodeJson } from "@rsc-utils/json-utils";
 import { Logger } from "@rsc-utils/logger-utils";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -19,7 +19,7 @@ function getFromEnvJson(key: string): EnvValidatorArg | undefined {
 	if (!_json) {
 		const path = join(".", "config", "env.json");
 		try {
-			_json = parseJson(readFileSync(path).toString());
+			_json = decodeJson(readFileSync(path).toString());
 		}catch {
 			Logger.package("@rsc-sage/env").error(`Unable to read: ${path}`);
 			_json = { };

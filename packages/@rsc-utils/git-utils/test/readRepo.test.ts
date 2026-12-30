@@ -68,7 +68,7 @@ describe("readRepo", () => {
 		expect(await readRepo("/does/not/exist")).toBe(undefined);
 	});
 
-	test(`a malformed package.json resolves undefined — the parseJson throw is caught inside the fs callback, not around readFile`, async () => {
+	test(`a malformed package.json resolves undefined — the decodeJson throw is caught inside the fs callback, not around readFile`, async () => {
 		const dir = mkdtempSync(join(tmpdir(), "git-utils-")); // a try/catch around readFile itself would NOT catch this: the callback throws on a later tick
 		try {
 			writeFileSync(join(dir, "package.json"), "{oops");
