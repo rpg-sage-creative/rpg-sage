@@ -13,7 +13,6 @@
 		{ "path": "../../@rsc-utils/fs-utils" },
 		{ "path": "../../@rsc-utils/git-utils" },
 		{ "path": "../../@rsc-utils/id-utils" },
-		{ "path": "../../@rsc-utils/json-utils" },
 		{ "path": "../../@rsc-utils/logger-utils" },
 		{ "path": "../../@rsc-utils/type-utils" },
 		{ "path": "../../@rsc-utils/url-utils" },
