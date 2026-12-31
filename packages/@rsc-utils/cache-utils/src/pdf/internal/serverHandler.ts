@@ -1,4 +1,3 @@
-import { decodeJson } from "@rsc-utils/json-utils";
 import type { BufferHandlerJsonError, BufferHandlerResponse } from "@rsc-utils/https-utils";
 import { Logger } from "@rsc-utils/logger-utils";
 import { PdfCacher } from "../PdfCacher.js";
@@ -10,7 +9,9 @@ import type { PdfJson, PdfParsePayload } from "../types.js";
  * can never forward work to another server.
  */
 export async function serverHandler(bufferOrPayload: Buffer | PdfParsePayload): Promise<BufferHandlerResponse<PdfJson | BufferHandlerJsonError>> {
-	const payload = Buffer.isBuffer(bufferOrPayload) ? decodeJson<PdfParsePayload>(bufferOrPayload.toString()) : bufferOrPayload;
+	const payload = Buffer.isBuffer(bufferOrPayload)
+		? JSON.parse(bufferOrPayload.toString()) as PdfParsePayload
+		: bufferOrPayload;
 	const url = payload?.url;
 	if (!url) {
 		return {
