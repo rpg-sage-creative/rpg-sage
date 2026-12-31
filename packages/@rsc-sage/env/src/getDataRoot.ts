@@ -93,12 +93,13 @@ export function getDataRoot(dataPath?: string | string[], childPath?: string | s
 }
 
 /**
+ * @internal
  * Allows setting the dataRoot when different than the default (such as testing).
  * Clears previously cached paths.
  * @param {string} dataPath must be an existing path
  * @returns {string} either the given valid dataPath or the previous dataRoot (likely from getFromProcess; possibly throwing if dataRoot cannot be found)
  */
-function setDataRoot(dataPath: string): string {
+export function setDataRoot(dataPath: string): string {
 	const dirValidator = (value: Optional<EnvValidatorArg>): value is string => typeof(value) === "string" ? existsSync(value) : false;
 	if (dirValidator(dataPath)) {
 trace("dirValidator(dataPath) == "+dirValidator(dataPath))
@@ -108,6 +109,3 @@ trace("dirValidator(dataPath) == "+dirValidator(dataPath))
 
 	return getDataRoot();
 }
-
-/** Test-only seam for getDataRoot; mutates module-global cache state. Never call in production code. */
-export const testing = { setDataRoot };

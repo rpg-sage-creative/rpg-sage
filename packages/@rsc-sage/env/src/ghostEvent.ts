@@ -3,10 +3,27 @@ import type { Optional } from "@rsc-utils/type-utils";
 import { getBoolean } from "./getBoolean.js";
 import { getIds } from "./getIds.js";
 
-const ghostMode = getBoolean("ghostMode", true) === true;
-function isGhostMode(): boolean {
-	return ghostMode;
+
+//#region set / test ghostMode flag
+
+let ghostMode: boolean;
+
+/**
+ * @internal
+ * Set the ghostMode flag to the given boolean or defaults to reading "ghostMode" from the env.
+ */
+export function setGhostMode(bool?: boolean): void {
+	ghostMode = typeof(bool) === "boolean"
+		? bool
+		: getBoolean("ghostMode", true) === true;
 }
+
+setGhostMode();
+
+//#endregion
+
+// @TODO WHAT THE FUCK IS AN "APPROVED" SERVER / USER ?
+// "approved" implies that it is acceptable to ghost, but here i am negating that check ...
 
 const ghostServerIds = getIds("ghostServer", true);
 function isApprovedServerId(id: Optional<string>): id is Snowflake {
@@ -30,8 +47,8 @@ type HasIds = { id?:string; did?:string; }
  *   3. user id *NOT* in "ghostUserIds"
  */
 export function ghostEvent(server: Optional<HasIds|string>, user: Optional<HasIds|string>): boolean {
-	// we only ghost when isApprovedOnly is on
-	if (!isGhostMode()) return false;
+	// we only ghost when ghostMode is on
+	if (!ghostMode) return false;
 
 	// no server or user is a ghost
 	if (!server || !user) return true;

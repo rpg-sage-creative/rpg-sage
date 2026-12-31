@@ -2,7 +2,8 @@ import { afterAll, describe, expect, test } from "vitest";
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { getDataRoot, testing } from "../build/index.js";
+import { getDataRoot } from "../build/index.js";
+import { testing } from "../build/internal/index.js";
 
 const { setDataRoot } = testing;
 
