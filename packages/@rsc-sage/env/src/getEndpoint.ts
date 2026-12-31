@@ -1,7 +1,8 @@
 import type { AwsRegion } from "@rsc-utils/aws-utils";
-import { parseBoolean, type Optional } from "@rsc-utils/type-utils";
+import type { Optional } from "@rsc-utils/type-utils";
 import { HostRegExp } from "@rsc-utils/url-utils";
 import { getAwsRegion } from "./getAwsRegion.js";
+import { getBoolean } from "./getBoolean.js";
 import { getFromProcessSafely } from "./getFromProcess.js";
 import { getPort } from "./getPort.js";
 import type { EnvValidatorArg } from "./types.js";
@@ -24,9 +25,6 @@ const _endpoints: Record<string, Partial<AppServerEndpoint>> = { };
  */
 export function getEndpoint(server: string): Partial<AppServerEndpoint> {
 	if (!_endpoints[server]) {
-		const booleanValidator = (value: Optional<EnvValidatorArg>): value is boolean | `${boolean}` => {
-			return parseBoolean(value) !== undefined;
-		};
 		const hostnameValidator = (value: Optional<EnvValidatorArg>): value is string => {
 			const stringValue = String(value);
 			// test docker hostnames
@@ -39,7 +37,7 @@ export function getEndpoint(server: string): Partial<AppServerEndpoint> {
 		const serverLower = server.toLowerCase();
 
 		const region = getAwsRegion(`${serverLower}Region`);
-		const secure = parseBoolean(getFromProcessSafely(booleanValidator, `${serverLower}Secure`));
+		const secure = getBoolean(`${serverLower}Secure`, true);
 		const hostname = getFromProcessSafely<string>(hostnameValidator, `${serverLower}Hostname`);
 		const port = getPort(server, true);
 

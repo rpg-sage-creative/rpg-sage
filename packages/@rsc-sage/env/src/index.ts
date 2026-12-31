@@ -1,5 +1,6 @@
 export * from "./formatDataFilePath.js";
 export * from "./getAwsRegion.js";
+export * from "./getBoolean.js";
 export * from "./getBuildInfo.js";
 export * from "./getChatService.js";
 export * from "./getCodeName.js";

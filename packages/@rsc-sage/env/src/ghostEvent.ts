@@ -1,9 +1,9 @@
 import type { Snowflake } from "@rsc-utils/id-utils";
 import type { Optional } from "@rsc-utils/type-utils";
-import { getFromProcessSafely } from "./getFromProcess.js";
+import { getBoolean } from "./getBoolean.js";
 import { getIds } from "./getIds.js";
 
-const ghostMode = getFromProcessSafely((val: unknown) => val === true, "ghostMode") === true;
+const ghostMode = getBoolean("ghostMode", true) === true;
 function isGhostMode(): boolean {
 	return ghostMode;
 }
@@ -25,7 +25,7 @@ type HasIds = { id?:string; did?:string; }
  * To "ghost" an event is to accept it and test to see if we can process it, but then *NOT* process it.
  * This was added so that we could watch *LIVE* events come in through new code and try to debug points at which the code was locking up that didn't show in the logs ... all without breaking the currently functional and running build.
  * To "ghost" an event:
- *   1. "ghostMode" is true in the env.json
+ *   1. "ghostMode" parses as true via parseBoolean (argv, env, or config)
  *   2. server id (guildId) *NOT* in "ghostServerIds"
  *   3. user id *NOT* in "ghostUserIds"
  */
