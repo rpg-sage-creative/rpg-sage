@@ -35,7 +35,7 @@ function unwrapEndpointResponse(response: MapRenderResponse | MapRenderError): M
 }
 
 /**
- * Renders the given map, offloading to an AppServer (or AWS Lambda) when an endpoint is set.
+ * Renders the given map, offloading to an AppServer when an endpoint is set.
  * Transport failures fall back to this process; a server-side data-error envelope surfaces as a throw,
  * so callers see the same errors whether or not the work was offloaded. Other server errors also fall
  * back to this process, since a retry here may still succeed.
@@ -44,23 +44,12 @@ async function renderMapData(mapData: GameMapData, mimeType: MimeType = "image/w
 	const payload: MapRenderPayload = { mapData, mimeType };
 	let response: MapRenderResponse | false = false;
 
-	const awsEndpoint = RenderableMap.awsEndpointUrl;
-	if (awsEndpoint) {
-		Logger.package("@rsc-sage/map").trace(`Rendering Map via AWS Lambda.`);
-		const awsResponse = await getJson<MapRenderResponse | MapRenderError>(awsEndpoint, { expectedStatus:[200,500], postData:payload }).catch(catchBufferFetch);
-		if (awsResponse !== false) {
-			response = unwrapEndpointResponse(awsResponse);
-		}
-	}
-
-	if (!response) {
-		const serverEndpoint = RenderableMap.endpointUrl;
-		if (serverEndpoint) {
-			Logger.package("@rsc-sage/map").trace(`Rendering Map via AppServer.`);
-			const serverResponse = await getJson<MapRenderResponse | MapRenderError>(serverEndpoint, { expectedStatus:[200,500], postData:payload }).catch(catchBufferFetch);
-			if (serverResponse !== false) {
-				response = unwrapEndpointResponse(serverResponse);
-			}
+	const serverEndpoint = RenderableMap.endpointUrl;
+	if (serverEndpoint) {
+		Logger.package("@rsc-sage/map").trace(`Rendering Map via AppServer.`);
+		const serverResponse = await getJson<MapRenderResponse | MapRenderError>(serverEndpoint, { expectedStatus:[200,500], postData:payload }).catch(catchBufferFetch);
+		if (serverResponse !== false) {
+			response = unwrapEndpointResponse(serverResponse);
 		}
 	}
 
@@ -70,8 +59,8 @@ async function renderMapData(mapData: GameMapData, mimeType: MimeType = "image/w
 	}
 
 	/** @todo do something about these bad images */
-	Logger.package("@rsc-sage/map").trace({ invalidImageUrls:response.invalidImageUrls }, `${response.invalidImageUrls.length ?? 0} invalidImageUrls`);
-	Logger.package("@rsc-sage/map").trace({ invalidImages:response.invalidImages }, `${response.invalidImages.length ?? 0} invalidImages`);
+	Logger.package("@rsc-sage/map").trace({ invalidImageUrls:response.invalidImageUrls }, "%d invalidImageUrls", response.invalidImageUrls.length ?? 0);
+	Logger.package("@rsc-sage/map").trace({ invalidImages:response.invalidImages }, "%d invalidImages", response.invalidImages.length ?? 0);
 	return response;
 }
 
@@ -97,12 +86,6 @@ export abstract class RenderableMap implements GameMap {
 
 	protected static _testRender(mapData: GameMapData): Promise<MapRenderResponse> {
 		return renderMapData(mapData);
-	}
-
-	public static awsEndpointUrl: string = "";
-	public static setAwsEndpointUrl(awsEndpointUrl: string): void {
-		RenderableMap.awsEndpointUrl = awsEndpointUrl;
-		Logger.package("@rsc-sage/map").trace(`RenderableMap.setEndpoint("${awsEndpointUrl}") = ${RenderableMap.awsEndpointUrl}`);
 	}
 
 	public static endpointUrl: string = "";
@@ -135,11 +118,6 @@ export abstract class RenderableMap implements GameMap {
 			throw typeError({argKey:"endpointOrUrl", mustBe:"a url string or an endpoint object with a port from 1 to 65535", value:endpointOrUrl});
 		}
 		Logger.package("@rsc-sage/map").trace("RenderableMap.setEndpoint('%s') = %s", endpointOrUrl, RenderableMap.endpointUrl);
-	}
-
-	public static setEndpoints(data: { aws:string; port:number; }): void {
-		RenderableMap.setAwsEndpointUrl(data.aws);
-		RenderableMap.setEndpoint(data);
 	}
 
 	public static startServer(port: number, childProcess = false, maxRestarts?: number): AppServer<MapRenderResponse> {

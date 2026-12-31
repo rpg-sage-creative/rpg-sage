@@ -53,7 +53,6 @@ class AsyncRejectingMap extends SyncThrowingMap {
 }
 
 beforeEach(() => {
-	RenderableMap.awsEndpointUrl = "";
 	RenderableMap.endpointUrl = "";
 });
 
@@ -131,16 +130,6 @@ describe("RenderableMap.setEndpoint", () => {
 		expect(() => RenderableMap.setEndpoint(8080 as any)).toThrow(/Received type number \(8080\)/);
 	});
 
-	test("setEndpoints sets both aws and local endpoints", () => {
-		RenderableMap.setEndpoints({aws:"http://aws", port:9000});
-		expect(RenderableMap.awsEndpointUrl).toBe("http://aws");
-		expect(RenderableMap.endpointUrl).toBe("http://localhost:9000");
-	});
-
-	test("setAwsEndpointUrl stores the aws url", () => {
-		RenderableMap.setAwsEndpointUrl("http://aws2");
-		expect(RenderableMap.awsEndpointUrl).toBe("http://aws2");
-	});
 });
 
 describe("RenderableMap.render", () => {
@@ -163,8 +152,7 @@ describe("RenderableMap.render", () => {
 		expect(buffer!.length).toBeGreaterThan(0);
 	});
 
-	test("unreachable aws and map endpoints fall back to the main thread", async() => {
-		RenderableMap.setAwsEndpointUrl("http://127.0.0.1:1");
+	test("an unreachable endpoint falls back to local rendering", async() => {
 		RenderableMap.setEndpoint("http://127.0.0.1:1");
 		const started = Date.now();
 		const buffer = await new GoodMap().render("image/png");
