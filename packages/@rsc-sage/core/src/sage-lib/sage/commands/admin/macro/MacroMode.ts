@@ -1,4 +1,4 @@
-import { getActionRows } from "@rsc-chat/discord-utils";
+import { getActionRows, getCustomId, hasMatchingCustomId } from "@rsc-chat/discord-utils";
 import { type MessageActionRowComponent } from "discord.js";
 import type { SageCommand } from "../../../model/SageCommand.js";
 import { parseCustomId, type MacroActionKey } from "./customId.js";
@@ -76,9 +76,10 @@ export class MacroMode {
 		if (actionRows?.length) {
 			const modeActions: ModeActionKey[] = ["showRollButtons", "showEditButtons", "showOtherButtons"];
 			const checkAction = (component: MessageActionRowComponent) => {
-				const customIdArgs = component.customId ? parseCustomId(component.customId) : undefined;
+				const customId = getCustomId(component);
+				const customIdArgs = customId ? parseCustomId(customId) : undefined;
 				const action = customIdArgs ? modeActions.find(action => customIdArgs.action === action) : undefined;
-				const isToggleAction = action && sageCommand.isSageInteraction("BUTTON") ? sageCommand.interaction.customId === component.customId : false;
+				const isToggleAction = action && sageCommand.isSageInteraction("BUTTON") ? hasMatchingCustomId(sageCommand.interaction, customId) : false;
 				return { action, isToggleAction };
 			};
 			for (const row of actionRows) {

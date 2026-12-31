@@ -1,4 +1,4 @@
-import { getActionRows } from "@rsc-chat/discord-utils";
+import { getActionRows, getCustomId } from "@rsc-chat/discord-utils";
 import type { Message } from "discord.js";
 import { handleImport as handleImportE20 } from "../../../gameSystems/e20/import/handleImport.js";
 import { handleReimport as handleReimportE20 } from "../../../gameSystems/e20/import/handleReimport.js";
@@ -21,7 +21,8 @@ async function findImportedCharacter(message: Message): Promise<ParsedCustomId |
 	const actionRows = getActionRows(message);
 	for (const componentRow of actionRows) {
 		for (const component of componentRow.components) {
-			const customId = component.customId;
+			const customId = getCustomId(component);
+			if (!customId) continue;
 
 			// pathbuilder imports are most popular
 			const pb2e = await parseValidCustomIdPB2E(customId);

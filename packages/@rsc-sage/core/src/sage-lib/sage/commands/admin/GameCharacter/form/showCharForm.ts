@@ -1,7 +1,7 @@
-import { ZERO_WIDTH_SPACE } from "@rsc-utils/string-utils";
-import { isNilSnowflake, NIL_SNOWFLAKE } from "@rsc-utils/id-utils";
 import { EmbedBuilder, getActionRows } from "@rsc-chat/discord-utils";
+import { isNilSnowflake, NIL_SNOWFLAKE } from "@rsc-utils/id-utils";
 import { Logger } from "@rsc-utils/logger-utils";
+import { ZERO_WIDTH_SPACE } from "@rsc-utils/string-utils";
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, StringSelectMenuBuilder, StringSelectMenuInteraction, StringSelectMenuOptionBuilder, type MessagePayloadOption } from "discord.js";
 import { createMessageEmbed } from "../../../../../discord/createMessageEmbed.js";
 import { registerInteractionListener } from "../../../../../discord/handlers.js";
@@ -111,7 +111,7 @@ export async function showCharForm(sageCommand: SageCommand, charId?: CharId): P
 		embeds.push(await buildFormEmbed(sageCommand, char));
 	}
 
-	const exists = getActionRows(message).find(row => row.components.find(comp => parseCustomId(comp.customId)))
+	const exists = getActionRows(message).some(row => row.components.some(parseCustomId));
 	if (exists) {
 		await message!.edit({ components, content, embeds, options });
 		// await sageCommand.replyStack.deferAndDelete();

@@ -1,29 +1,36 @@
-import { parseEnum, type EnumLike } from "@rsc-utils/type-utils";
 import { numberOrUndefined } from "@rsc-utils/number-utils";
-import type { StringSelectMenuComponent } from "discord.js";
-import { findComponent, type MessagesOrSageCommand } from "./findComponent.js";
+import { isDefined, parseEnum, type EnumLike } from "@rsc-utils/type-utils";
+import { fetchDefaultValue, type MessagesOrSageCommand } from "./fetchComponent.js";
+import { getSelectedOrDefault } from "./getSelectedOrDefault.js";
 
-/** Gets the selected value (updated or default) for the given customId. */
+/**
+ * Gets the selected value (updated or default) for the given customId.
+ * This function accepts multiple SageCommand or Message values to account for forms that span multiple messages (see EncounterBuilder).
+ */
 export async function fetchSelectedOrDefault(input: MessagesOrSageCommand, customId: string, argKey?: string): Promise<string | undefined> {
-	const array = Array.isArray(input) ? input : [input];
-	for (const item of array) {
-		if ("isSageInteraction" in item) {
-			if (argKey && item.args.hasString(argKey)) {
-				return item.args.getString(argKey)!;
-			}
-			if (item.isSageInteraction() && item.customIdMatches(customId)) {
-				return item.interaction.values[0];
-			}
+	// handle a single input object
+	if (!Array.isArray(input)) {
+
+		// handle a single SageCommand
+		if ("isSageInteraction" in input) {
+			// prefetch message to avoid scanning the message twice
+			await input.fetchMessage();
+			// create args array for getSelectedOrDefault
+			const args = argKey ? [argKey] : [];
+			return getSelectedOrDefault(input, customId, ...args);
 		}
-		const component = await findComponent<StringSelectMenuComponent>(item, customId);
-		if (component) {
-			for (const option of component.options) {
-				if (option.default) {
-					return option.value;
-				}
-			}
-		}
+
+		// fallback to a Message
+		return await fetchDefaultValue(input, customId);
 	}
+
+	// handle an array recursively (to avoid duplicating the "isSageInteraction" logic above)
+	for (const item of input) {
+		const value = await fetchSelectedOrDefault(item, customId, argKey);
+		if (isDefined(value)) return value;
+	}
+
+	// nothing found
 	return undefined;
 }
 

@@ -4,22 +4,22 @@ import type { Snowflake } from "@rsc-utils/id-utils";
 import { Logger } from "@rsc-utils/logger-utils";
 import type { RenderableContent } from "@rsc-utils/render-utils";
 import { ZERO_WIDTH_SPACE } from "@rsc-utils/string-utils";
-import { ActionRowBuilder, ButtonBuilder, ButtonComponent, ButtonStyle, Message, StringSelectMenuBuilder, StringSelectMenuComponent, StringSelectMenuOptionBuilder } from "discord.js";
+import { ActionRowBuilder, ButtonBuilder, ButtonStyle, Message, StringSelectMenuBuilder, StringSelectMenuOptionBuilder } from "discord.js";
 import { deleteMessage } from "../../sage-lib/discord/deletedMessages.js";
 import { registerListeners } from "../../sage-lib/discord/handlers/registerListeners.js";
 import { createCommandRenderableContent } from "../../sage-lib/sage/commands/cmd.js";
 import type { SageCommand } from "../../sage-lib/sage/model/SageCommand.js";
 import type { SageButtonInteraction, SageStringSelectInteraction } from "../../sage-lib/sage/model/SageInteraction.js";
 import { createMessageDeleteButton } from "../../sage-lib/sage/model/utils/deleteButton.js";
+import { fetchButtonComponent, fetchSelectComponent } from "./lib/fetchComponent.js";
 import { fetchSelectedOrDefault, fetchSelectedOrDefaultEnum, fetchSelectedOrDefaultNumber } from "./lib/fetchSelectedOrDefault.js";
-import { findComponent } from "./lib/findComponent.js";
 
 type CustomIdArgsBase<GameSystem extends string, FormId extends string, Control extends string> = {
 	/** What gameSystem is selected? */
 	gameSystem: GameSystem;
 	/** What form are we displaying? */
 	form: FormId;
-	/** What user are we working for? */
+	/** What user are we working foOr? */
 	userId: Snowflake;
 	/** What messages are we using for the controls? */
 	messageIds: Snowflake[];
@@ -229,7 +229,7 @@ async function parseEncounter(sageCommand?: SageCommand, messages?: Message[], c
 		complexHazards: [] as number[],
 	};
 	if (sageCommand && messages?.length && customIdArgs) {
-		const select = await findComponent<StringSelectMenuComponent>([sageCommand, ...messages], createCustomId(customIdArgs, "removeItem"));
+		const select = await fetchSelectComponent([sageCommand, ...messages], createCustomId(customIdArgs, "removeItem"));
 		if (!select?.disabled) {
 			select?.options.forEach(option => {
 				let { code, count, level } = parseEncounterItem(option.value);
@@ -245,11 +245,13 @@ async function parseEncounter(sageCommand?: SageCommand, messages?: Message[], c
 	return encounter;
 }
 async function getVerbose(sageCommand: SageCommand, messages: Message[], customIdArgs: CustomIdArgs<any>): Promise<boolean | undefined> {
-	const button = await findComponent<ButtonComponent>([sageCommand, ...messages], createCustomId(customIdArgs, "verboseToggle"));
-	if (button) {
-		return sageCommand.isSageInteraction("BUTTON")
-			? button.label === "Verbose"
-			: button.label !== "Verbose";
+	if (sageCommand.isSageInteraction("BUTTON")) {
+		const button = await fetchButtonComponent([sageCommand, ...messages], createCustomId(customIdArgs, "verboseToggle"));
+		if (button) {
+			return sageCommand.isSageInteraction("BUTTON")
+				? button.label === "Verbose"
+				: button.label !== "Verbose";
+		}
 	}
 	return sageCommand.args.getBoolean("verbose") ?? undefined;
 }
